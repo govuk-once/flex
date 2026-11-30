@@ -9,6 +9,7 @@ import {
   UpdateSelectedTopicsResponseSchema,
   UserSearchesSchema,
   UserSearchResponseSchema,
+  VisitedPageSchema,
 } from "./src/schemas";
 
 export const { config, route, routeContext } = domain({
@@ -29,39 +30,45 @@ export const { config, route, routeContext } = domain({
     udpPostTopics: {
       type: "gateway",
       target: "udp",
-      route: "POST /v1/topics",
+      route: "POST /v1/personalisation/preferences/topics",
       body: UpdateSelectedTopicsRequestSchema,
       response: UpdateSelectedTopicsResponseSchema,
     },
     udpGetTopics: {
       type: "gateway",
       target: "udp",
-      route: "GET /v1/topics",
+      route: "GET /v1/personalisation/preferences/topics",
       response: GetSelectedTopicsResponseSchema,
     },
     udpPostSearches: {
       type: "gateway",
       target: "udp",
-      route: "POST /v1/activity/searches",
+      route: "POST /v1/personalisation/activity/searches",
       body: UserSearchesSchema,
       response: UserSearchResponseSchema,
     },
     udpGetSearches: {
       type: "gateway",
       target: "udp",
-      route: "GET /v1/activity/searches",
+      route: "GET /v1/personalisation/activity/searches",
       response: UserSearchesSchema,
+    },
+    udpAddVisitedPage: {
+      type: "gateway",
+      target: "udp",
+      route: "POST /v1/personalisation/activity/pages",
+      body: VisitedPageSchema,
     },
     udpSaveLocalAuthority: {
       type: "gateway",
       target: "udp",
-      route: "POST /v1/local-council/*",
+      route: "POST /v1/personalisation/preferences/local-council/*",
       body: LocalAuthoritySchema,
     },
     udpGetLocalAuthority: {
       type: "gateway",
       target: "udp",
-      route: "GET /v1/local-council/*",
+      route: "GET /v1/personalisation/preferences/local-council/*",
       response: LocalAuthorityResponseSchema,
     },
   },
@@ -116,6 +123,16 @@ export const { config, route, routeContext } = domain({
             name: "delete-search",
             resources: ["privateGatewayUrl"],
             integrations: ["udpPostSearches", "udpGetSearches"],
+          },
+        },
+      },
+      "/activity/pages": {
+        POST: {
+          public: {
+            name: "add-visited-page",
+            resources: ["privateGatewayUrl"],
+            integrations: ["udpAddVisitedPage"],
+            body: VisitedPageSchema,
           },
         },
       },

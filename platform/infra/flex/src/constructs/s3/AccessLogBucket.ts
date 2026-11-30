@@ -1,3 +1,4 @@
+import { getEnvConfig } from "@flex/utils";
 import { Duration } from "aws-cdk-lib";
 import {
   BlockPublicAccess,
@@ -9,6 +10,8 @@ import {
 import { Construct } from "constructs";
 
 import { applyCheckovSkip } from "../../utils/applyCheckovSkip";
+
+const { persistent } = getEnvConfig();
 
 export class AccessLogBucket extends Construct {
   public readonly bucket: Bucket;
@@ -26,7 +29,9 @@ export class AccessLogBucket extends Construct {
       accessControl: BucketAccessControl.LOG_DELIVERY_WRITE,
       versioned: true,
       objectLockEnabled: true,
-      objectLockDefaultRetention: ObjectLockRetention.governance(retention),
+      objectLockDefaultRetention: persistent
+        ? ObjectLockRetention.compliance(retention)
+        : ObjectLockRetention.governance(retention),
       lifecycleRules: [
         {
           id: "expireLogs",

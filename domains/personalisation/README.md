@@ -37,12 +37,13 @@ The local council routes are not deployed to development, staging or production 
 
 Data recorded from what a user does.
 
-| Name                                                       | Access | Description                                          | Code                                                         |
-| ---------------------------------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------ |
-| [`PATCH /v1/activity/searches`](#patch-v1activitysearches) | Public | Add a search to the user's collection                | [View](./src/handlers/v1/activity/searches/patch.ts)         |
-| [`GET /v1/activity/searches`](#get-v1activitysearches)     | Public | Retrieve user searches                               | [View](./src/handlers/v1/activity/searches/get.ts)           |
-| [`DELETE /v1/activity/searches`](#patch-v1searches)        | Public | Delete all searches from the user's collection       | [View](./src/handlers/v1/activity/searches/delete.ts)        |
-| [`DELETE /v1/activity/searches/:term`](#patch-v1searches)  | Public | Delete a specified search from the user's collection | [View](./src/handlers/v1/activity/searches/[term]/delete.ts) |
+| Name                                                                   | Access | Description                                          | Code                                                         |
+| ---------------------------------------------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------ |
+| [`PATCH /v1/activity/searches`](#patch-v1activitysearches)             | Public | Add a search to the user's collection                | [View](./src/handlers/v1/activity/searches/patch.ts)         |
+| [`GET /v1/activity/searches`](#get-v1activitysearches)                 | Public | Retrieve user searches                               | [View](./src/handlers/v1/activity/searches/get.ts)           |
+| [`DELETE /v1/activity/searches`](#delete-v1activitysearches)           | Public | Delete all searches from the user's collection       | [View](./src/handlers/v1/activity/searches/delete.ts)        |
+| [`DELETE /v1/activity/searches/:term`](#delete-v1activitysearchesterm) | Public | Delete a specified search from the user's collection | [View](./src/handlers/v1/activity/searches/[term]/delete.ts) |
+| [`POST /v1/activity/pages`](#post-v1activitypages)                     | Public | Record a page the user has visited                   | [View](./src/handlers/v1/activity/pages/post.ts)             |
 
 ---
 
@@ -147,6 +148,21 @@ Delete a specified search from the authenticated user's collection.
 
 ```json
 { "term": "a user search term" }
+```
+
+## POST `/v1/activity/pages`
+
+Records a page the authenticated user has visited. `id` must be non-empty, `date` an integer and `url` a valid URL.
+
+### Request
+
+```json
+{
+  "id": "abcd1234",
+  "title": "Page title",
+  "date": 1760000000,
+  "url": "https://www.gov.uk/page"
+}
 ```
 
 ---

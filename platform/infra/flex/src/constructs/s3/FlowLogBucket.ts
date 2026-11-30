@@ -29,7 +29,7 @@ export class FlowLogBucket extends Construct {
       bucketKeyEnabled: true,
       versioned: true,
       objectLockEnabled: true,
-      objectLockDefaultRetention: ObjectLockRetention.governance(
+      objectLockDefaultRetention: ObjectLockRetention.compliance(
         Duration.days(365),
       ),
       lifecycleRules: [
