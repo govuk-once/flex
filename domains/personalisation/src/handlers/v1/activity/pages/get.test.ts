@@ -54,6 +54,21 @@ describe("GET /v1/activity/pages", () => {
     expect(JSON.parse(result.body)).toStrictEqual([]);
   });
 
+  it("returns 404 when the user is not found in UDP", async ({ http, sdk }) => {
+    http
+      .gateway("udp")
+      .get(endpoint, { headers: { "requesting-service-user-id": userId } })
+      .reply(404);
+
+    const result = await handler(
+      sdk.event.get(endpoint, { auth: userId }),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(404);
+    expect(result.body).toContain("User not found");
+  });
+
   it("returns 502 when the UDP integration fails", async ({ http, sdk }) => {
     http
       .gateway("udp")

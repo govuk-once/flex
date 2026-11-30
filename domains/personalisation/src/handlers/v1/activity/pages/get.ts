@@ -9,9 +9,14 @@ export const handler = route(
     });
 
     if (!result.ok) {
-      logger.error("Failed to get visited pages", {
-        status: result.error.status,
-      });
+      const { status } = result.error;
+
+      if (status === 404) {
+        logger.info("User not found when getting visited pages", { status });
+        throw new createHttpError.NotFound("User not found");
+      }
+
+      logger.error("Failed to get visited pages", { status });
       throw new createHttpError.BadGateway();
     }
 
