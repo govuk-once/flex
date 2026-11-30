@@ -16,10 +16,10 @@
     "test": "vitest --passWithNoTests"
   },
   "devDependencies": {
-    "@aws-lambda-powertools/parameters": "2.36.0",
-    "@aws-sdk/client-dynamodb": "3.1172.0",
-    "@aws-sdk/client-secrets-manager": "3.1172.0",
-    "@aws-sdk/lib-dynamodb": "3.1172.0",
+    "@aws-lambda-powertools/parameters": "2.37.0",
+    "@aws-sdk/client-dynamodb": "3.1175.0",
+    "@aws-sdk/client-secrets-manager": "3.1175.0",
+    "@aws-sdk/lib-dynamodb": "3.1175.0",
     "@flex/config": "workspace:*",
     "@flex/utils": "workspace:*",
     "@middy/secrets-manager": "7.9.2",

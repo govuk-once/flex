@@ -13,9 +13,9 @@
     "tsc": "tsc --noEmit"
   },
   "dependencies": {
-    "@aws-lambda-powertools/parameters": "2.36.0",
-    "@aws-sdk/client-dynamodb": "3.1172.0",
-    "@aws-sdk/lib-dynamodb": "3.1172.0",
+    "@aws-lambda-powertools/parameters": "2.37.0",
+    "@aws-sdk/client-dynamodb": "3.1175.0",
+    "@aws-sdk/lib-dynamodb": "3.1175.0",
     "@flex/logging": "workspace:*",
     "@flex/sdk": "workspace:*",
     "@flex/telemetry": "workspace:*",

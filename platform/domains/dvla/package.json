@@ -13,7 +13,7 @@
     "test:coverage": "vitest --coverage"
   },
   "dependencies": {
-    "@aws-lambda-powertools/parameters": "2.36.0",
+    "@aws-lambda-powertools/parameters": "2.37.0",
     "@flex/logging": "workspace:*",
     "@flex/sdk": "workspace:*",
     "@flex/service-gateway": "workspace:*",
