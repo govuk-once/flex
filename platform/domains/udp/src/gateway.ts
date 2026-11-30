@@ -122,11 +122,10 @@ export const handler = createHandler({
       headers: { requestingServiceUserId },
     }) => {
       return api.delete("/v1/notifications", {
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
     },
     "POST /v1/personalisation/preferences/topics": async ({
