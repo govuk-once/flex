@@ -6,6 +6,7 @@ import { handler } from "./post";
 
 describe("POST /v1/activity/pages", () => {
   const endpoint = "/activity/pages";
+  const gatewayEndpoint = `/personalisation${endpoint}`;
   const page = {
     id: "abcd1234",
     title: "Page title",
@@ -16,7 +17,7 @@ describe("POST /v1/activity/pages", () => {
   it("returns 204 when the page is stored", async ({ http, sdk }) => {
     http
       .gateway("udp")
-      .post("/activity/pages", {
+      .post(gatewayEndpoint, {
         headers: { "requesting-service-user-id": userId },
         body: page,
       })
@@ -47,7 +48,7 @@ describe("POST /v1/activity/pages", () => {
   it("returns 502 when the UDP integration fails", async ({ http, sdk }) => {
     http
       .gateway("udp")
-      .post("/activity/pages", {
+      .post(gatewayEndpoint, {
         headers: { "requesting-service-user-id": userId },
         body: page,
       })
