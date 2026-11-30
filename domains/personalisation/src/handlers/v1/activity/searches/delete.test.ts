@@ -29,7 +29,7 @@ describe("DELETE /v1/activity/searches", () => {
     expect(result.body).toBe("");
   });
 
-  it("returns Bad Gateway when the UDP delete all searches integration fails", async ({
+  it("returns 409 when UDP write timestamps are out-of-sequence", async ({
     http,
     sdk,
   }) => {
@@ -44,6 +44,30 @@ describe("DELETE /v1/activity/searches", () => {
         },
       })
       .reply(409);
+
+    const result = await handler(
+      sdk.event.delete(endpoint, { auth: userId }),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(409);
+  });
+
+  it("returns Bad Gateway when the UDP delete all searches integration fails", async ({
+    http,
+    sdk,
+  }) => {
+    http
+      .gateway("udp")
+      .post(gatewayEndpoint, {
+        headers: { "requesting-service-user-id": userId },
+        body: {
+          searches: {
+            selectedSearches: [],
+          },
+        },
+      })
+      .reply(500);
 
     const result = await handler(
       sdk.event.delete(endpoint, { auth: userId }),
