@@ -5,7 +5,7 @@ import { describe, expect } from "vitest";
 import { handler } from "./get";
 
 describe("GET /v1/activity/pages", () => {
-  const endpoint = "/activity/pages";
+  const endpoint = "/personalisation/activity/pages";
   const pages = [
     {
       id: "abcd1234",
