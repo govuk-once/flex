@@ -184,7 +184,7 @@ describe.runIf(isDomainDeployed(config))(
           searches = userSearches.searches.selectedSearches;
 
           expect(searches).toHaveLength(numFoundSearches - 1);
-          expect(searches).not.toContain(termToDelete);
+          expect(searches).not.toContainEqual(termToDelete);
           numFoundSearches = searches.length;
 
           result = await cloudfront.client.delete(
