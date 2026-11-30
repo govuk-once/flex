@@ -4,7 +4,7 @@ import {
   BlockPublicAccess,
   Bucket,
   BucketAccessControl,
-  ObjectLockMode,
+  ObjectLockRetention,
   ObjectOwnership,
 } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
@@ -29,12 +29,9 @@ export class AccessLogBucket extends Construct {
       accessControl: BucketAccessControl.LOG_DELIVERY_WRITE,
       versioned: true,
       objectLockEnabled: true,
-      objectLockDefaultRetention: {
-        mode: persistent
-          ? ObjectLockMode.COMPLIANCE
-          : ObjectLockMode.GOVERNANCE,
-        duration: retention,
-      },
+      objectLockDefaultRetention: persistent
+        ? ObjectLockRetention.compliance(retention)
+        : ObjectLockRetention.governance(retention),
       lifecycleRules: [
         {
           id: "expireLogs",
