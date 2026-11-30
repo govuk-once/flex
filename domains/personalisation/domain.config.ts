@@ -56,7 +56,7 @@ export const { config, route, routeContext } = domain({
     udpAddVisitedPage: {
       type: "gateway",
       target: "udp",
-      route: "POST /v1/activity/pages",
+      route: "POST /v1/personalisation/activity/pages",
       body: VisitedPageSchema,
     },
     udpSaveLocalAuthority: {
