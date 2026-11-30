@@ -103,6 +103,7 @@ export class FlexPlatformStack extends BaseStack {
     clientId,
     jwksUri,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   }: {
     userPoolId: string;
@@ -123,11 +124,12 @@ export class FlexPlatformStack extends BaseStack {
       privateEgressSg,
       vpc,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
   }
 
-  #getAuthorizerFunction({ criticalAction, warningAction }: AlarmActionProps) {
+  #getAuthorizerFunction({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
     const parameterKeys = getAuthorizerParameterKeys();
     const clientId = this.import(parameterKeys.clientId);
     const userPoolId = this.import(parameterKeys.userPoolId);
@@ -147,7 +149,7 @@ export class FlexPlatformStack extends BaseStack {
     });
   }
 
-  #createRestApi({ criticalAction, warningAction }: AlarmActionProps) {
+  #createRestApi({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
     const accessLogGroup = new LogGroup(this, "ApiAccessLogs", {
       retention: RetentionDays.ONE_YEAR,
     });
@@ -223,6 +225,7 @@ export class FlexPlatformStack extends BaseStack {
     new ApiGatewayAlarms(this, "GatewayAlarms", {
       alarmNamePrefix: `${stage}-apigw`,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       api: restApi,
     });
@@ -231,6 +234,7 @@ export class FlexPlatformStack extends BaseStack {
       alarmNamePrefix: `${stage}-apigw`,
       accessLogGroup,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -238,6 +242,7 @@ export class FlexPlatformStack extends BaseStack {
       alarmNamePrefix: `${stage}-journey`,
       accessLogGroup,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -250,7 +255,7 @@ export class FlexPlatformStack extends BaseStack {
   #createServiceGateways(
     gatewaysResource: IResource,
     serviceGatewayConfigs: readonly ValidatedGatewayConfig[],
-    { criticalAction, warningAction }: AlarmActionProps,
+    { criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps,
   ) {
     if (serviceGatewayConfigs.length === 0) return [];
 
@@ -268,12 +273,13 @@ export class FlexPlatformStack extends BaseStack {
         gatewaysResource,
         importValue: (key) => this.import(key),
         criticalAction,
+        criticalAlarmNameSuffix,
         warningAction,
       }),
     );
   }
 
-  #createPrivateRestApi({ criticalAction, warningAction }: AlarmActionProps) {
+  #createPrivateRestApi({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
     const apiGatewayEndpoint = this.importInterfaceVpcEndpoint(
       ENV_KEYS.VpcEApiGateway,
     );
@@ -355,6 +361,7 @@ export class FlexPlatformStack extends BaseStack {
     new ApiGatewayAlarms(this, "PrivateGatewayAlarms", {
       alarmNamePrefix: `${stage}-apigw-private`,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       api: privateGateway,
       authFailureAccessLogGroup: accessLogGroup,
@@ -371,6 +378,7 @@ export class FlexPlatformStack extends BaseStack {
   #createWebAcl({
     restApiStageArn,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   }: { restApiStageArn: string } & AlarmActionProps) {
     const originVerifySecret = new Secret(this, "OriginVerifySecret", {
@@ -486,6 +494,7 @@ export class FlexPlatformStack extends BaseStack {
       webAclMetricName,
       managedRuleMetricNames: ["ALL"],
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 

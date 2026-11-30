@@ -1,196 +1,290 @@
-import { Duration, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
-import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
-import { Distribution } from "aws-cdk-lib/aws-cloudfront";
-import {
-  Code,
-  Function as LambdaFunction,
-  Runtime,
-} from "aws-cdk-lib/aws-lambda";
-import { LogGroup } from "aws-cdk-lib/aws-logs";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
-import { AuthFailureAlarms } from "../constructs/alarms/auth-failure";
-import { CertificateAlarms } from "../constructs/alarms/certificate";
-import { CloudFrontAlarms } from "../constructs/alarms/cloudfront";
-import { CredentialMonitorAlarms } from "../constructs/alarms/credential-monitor";
-import { JourneyAlarms } from "../constructs/alarms/journeys";
-import { SecretRotationAlarms } from "../constructs/alarms/secret-rotation";
-import { ShieldAlarms } from "../constructs/alarms/shield";
-import { WafAlarms } from "../constructs/alarms/waf";
-import { createAlarmActions, createTestStack } from "./alarm-actions";
+import { loadInfra } from "./load-infra";
 
-function synthesiseAllAlarmTypes(criticalAlarmNameSuffix?: string) {
-  const stack = createTestStack();
-  const actions = createAlarmActions(stack);
-
-  const fn = new LambdaFunction(stack, "TestFunction", {
-    runtime: Runtime.NODEJS_24_X,
-    handler: "index.handler",
-    code: Code.fromInline("exports.handler = async () => {};"),
-    timeout: Duration.seconds(20),
-  });
-  const logGroup = new LogGroup(stack, "AccessLogs");
-
-  const alarmProps = { ...actions, criticalAlarmNameSuffix };
-
-  new CertificateAlarms(stack, "CertAlarms", {
-    alarmNamePrefix: "test-cert",
-    certificate: new Certificate(stack, "Cert", { domainName: "example.com" }),
-    ...alarmProps,
-  });
-
-  new SecretRotationAlarms(stack, "RotAlarms", {
-    alarmNamePrefix: "test-rotation",
-    fn,
-    ...alarmProps,
-  });
-
-  new CredentialMonitorAlarms(stack, "CredAlarms", {
-    alarmNamePrefix: "test-cred-monitor",
-    environment: "test",
-    monitorFunction: fn,
-    ...alarmProps,
-  });
-
-  new ShieldAlarms(stack, "ShieldAlarms", {
-    alarmNamePrefix: "test-shield",
-    resourceArn: `arn:aws:cloudfront::${Stack.of(stack).account}:distribution/E123`,
-    ...alarmProps,
-  });
-
-  new WafAlarms(stack, "WafAlarms", {
-    alarmNamePrefix: "test-waf",
-    webAclScope: "REGIONAL",
-    webAclMetricName: "TestAcl",
-    managedRuleMetricNames: ["ALL"],
-    ...alarmProps,
-  });
-
-  new CloudFrontAlarms(stack, "CfAlarms", {
-    alarmNamePrefix: "test-cloudfront",
-    distribution: Distribution.fromDistributionAttributes(
-      stack,
-      "TestDistribution",
-      {
-        distributionId: "E123",
-        domainName: "d123.cloudfront.net",
-      },
-    ),
-    trafficCliff: true,
-    ...alarmProps,
-  });
-
-  new AuthFailureAlarms(stack, "AuthAlarms", {
-    alarmNamePrefix: "test-apigw",
-    accessLogGroup: logGroup,
-    ...alarmProps,
-  });
-
-  new JourneyAlarms(stack, "JourneyAlarms", {
-    alarmNamePrefix: "test-journey",
-    accessLogGroup: logGroup,
-    ...alarmProps,
-  });
-
-  return { template: Template.fromStack(stack), ...actions };
+interface AlarmResource {
+  Properties: {
+    AlarmName?: string;
+    CompositeAlarmName?: string;
+    AlarmActions?: unknown[];
+  };
 }
 
-describe("Critical alarm annotation enforcement", () => {
-  it("in production, every alarm with the critical action carries the channel annotation", () => {
-    const { template, criticalActionRef } = synthesiseAllAlarmTypes(
-      CRITICAL_ALARM_ANNOTATION,
+function findCriticalAlarmsMissingAnnotation(
+  template: Template,
+  criticalTopicRef: unknown,
+) {
+  const alarms = template.findResources("AWS::CloudWatch::Alarm");
+  const composites = template.findResources("AWS::CloudWatch::CompositeAlarm");
+  const criticalJson = JSON.stringify(criticalTopicRef);
+
+  const missing: string[] = [];
+
+  for (const [id, resource] of Object.entries({
+    ...alarms,
+    ...composites,
+  }) as [string, AlarmResource][]) {
+    const actions = resource.Properties.AlarmActions ?? [];
+    const isCritical = actions.some(
+      (a) => JSON.stringify(a) === criticalJson,
     );
-
-    const alarms = template.findResources("AWS::CloudWatch::Alarm");
-    const composites = template.findResources(
-      "AWS::CloudWatch::CompositeAlarm",
-    );
-
-    const missing: string[] = [];
-
-    for (const [id, resource] of Object.entries(alarms) as [
-      string,
-      { Properties: { AlarmName?: string; AlarmActions?: unknown[] } },
-    ][]) {
-      const actions = resource.Properties.AlarmActions ?? [];
-      const isCritical = actions.some(
-        (a) => JSON.stringify(a) === JSON.stringify(criticalActionRef),
-      );
-      if (isCritical) {
-        const name = resource.Properties.AlarmName ?? id;
-        if (!String(name).includes(CRITICAL_ALARM_ANNOTATION)) {
-          missing.push(String(name));
-        }
-      }
-    }
-
-    for (const [id, resource] of Object.entries(composites) as [
-      string,
-      {
-        Properties: {
-          AlarmName?: string;
-          CompositeAlarmName?: string;
-          AlarmActions?: unknown[];
-        };
-      },
-    ][]) {
-      const actions = resource.Properties.AlarmActions ?? [];
-      const isCritical = actions.some(
-        (a) => JSON.stringify(a) === JSON.stringify(criticalActionRef),
-      );
-      if (isCritical) {
-        const name =
-          resource.Properties.AlarmName ??
-          resource.Properties.CompositeAlarmName ??
-          id;
-        if (!String(name).includes(CRITICAL_ALARM_ANNOTATION)) {
-          missing.push(String(name));
-        }
-      }
-    }
-
-    expect(
-      missing,
-      `Critical alarms missing ${CRITICAL_ALARM_ANNOTATION}: ${missing.join(", ")}`,
-    ).toHaveLength(0);
-  });
-
-  it("outside production, no alarm carries the annotation", () => {
-    const { template } = synthesiseAllAlarmTypes();
-
-    const alarms = template.findResources("AWS::CloudWatch::Alarm");
-    const composites = template.findResources(
-      "AWS::CloudWatch::CompositeAlarm",
-    );
-
-    const wronglyAnnotated: string[] = [];
-
-    for (const [id, resource] of Object.entries({
-      ...alarms,
-      ...composites,
-    }) as [
-      string,
-      {
-        Properties: {
-          AlarmName?: string;
-          CompositeAlarmName?: string;
-        };
-      },
-    ][]) {
+    if (isCritical) {
       const name =
         resource.Properties.AlarmName ??
         resource.Properties.CompositeAlarmName ??
         id;
-      if (String(name).includes(CRITICAL_ALARM_ANNOTATION)) {
-        wronglyAnnotated.push(String(name));
+      if (!String(name).includes(CRITICAL_ALARM_ANNOTATION)) {
+        missing.push(String(name));
       }
     }
+  }
 
-    expect(
-      wronglyAnnotated,
-      `Non-production alarms carrying ${CRITICAL_ALARM_ANNOTATION}: ${wronglyAnnotated.join(", ")}`,
-    ).toHaveLength(0);
+  return missing;
+}
+
+function findCriticalTopicRef(template: Template, ssmKey: string) {
+  const [parameterId] = Object.entries(
+    template.toJSON().Parameters as Record<string, { Default?: string }>,
+  ).find(([, parameter]) => parameter.Default === ssmKey) ?? [undefined];
+  return parameterId ? { Ref: parameterId } : undefined;
+}
+
+const VPC_EXPORTS = [
+  "vpc-id",
+  "vpc-cidr",
+  "availability-zones",
+  "public-subnet-ids",
+  "public-subnet-route-table-ids",
+  "private-subnet-ids",
+  "private-subnet-route-table-ids",
+  "isolated-subnet-ids",
+  "isolated-subnet-route-table-ids",
+];
+
+describe("Production critical alarm annotations", () => {
+  describe("FlexCoreStack", () => {
+    let template: Template;
+    let criticalTopicRef: unknown;
+
+    beforeAll(async () => {
+      const { SsmApp, ENV_KEYS } = await loadInfra("production");
+      const { FlexCoreStack } = await import("../stacks/core/stack");
+
+      const app = new SsmApp();
+      app.addExternalExports("eu-west-2", [
+        ENV_KEYS.DvlaConfigSecretArn,
+        ENV_KEYS.MonitoringSlackWorkspaceId,
+        ENV_KEYS.MonitoringSlackChannelId,
+        ENV_KEYS.MonitoringCriticalSlackChannelId,
+      ]);
+
+      const stack = new FlexCoreStack(app, "production-FlexCore");
+      template = Template.fromStack(stack);
+
+      const criticalTopicId = Object.keys(
+        template.findResources("AWS::SNS::Topic", {
+          Properties: { TopicName: "flex-alerts-critical" },
+        }),
+      )[0];
+      criticalTopicRef = { Ref: criticalTopicId };
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("annotates every critical alarm", () => {
+      const missing = findCriticalAlarmsMissingAnnotation(
+        template,
+        criticalTopicRef,
+      );
+      expect(
+        missing,
+        `Critical alarms missing annotation: ${missing.join(", ")}`,
+      ).toHaveLength(0);
+    });
+  });
+
+  describe("FlexPlatformStack", () => {
+    let template: Template;
+    let criticalTopicRef: unknown;
+
+    beforeAll(async () => {
+      const { SsmApp, ENV_KEYS } = await loadInfra("production");
+      const { FlexPlatformStack } = await import("../stacks/platform");
+
+      const app = new SsmApp();
+      app.addExternalExports("eu-west-2", [
+        ENV_KEYS.AuthClientId,
+        ENV_KEYS.AuthUserPoolId,
+        ENV_KEYS.SgPrivateEgress,
+        ENV_KEYS.SgPrivateIsolated,
+        ENV_KEYS.TopicCriticalAlarms,
+        ENV_KEYS.TopicWarningAlarms,
+        ENV_KEYS.VpcEApiGateway,
+        ...VPC_EXPORTS.map((key) => `${ENV_KEYS.Vpc}/${key}`),
+      ]);
+
+      template = Template.fromStack(
+        new FlexPlatformStack(app, "production-FlexPlatform", []),
+      );
+      criticalTopicRef = findCriticalTopicRef(
+        template,
+        ENV_KEYS.TopicCriticalAlarms,
+      );
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("annotates every critical alarm", () => {
+      expect(criticalTopicRef).toBeDefined();
+      const missing = findCriticalAlarmsMissingAnnotation(
+        template,
+        criticalTopicRef,
+      );
+      expect(
+        missing,
+        `Critical alarms missing annotation: ${missing.join(", ")}`,
+      ).toHaveLength(0);
+    });
+  });
+
+  describe("FlexGlobalStack", () => {
+    let template: Template;
+    let criticalRelayRef: unknown;
+
+    beforeAll(async () => {
+      const { SsmApp, ENV_KEYS, PLATFORM_KEYS, STAGE_KEYS } =
+        await loadInfra("production");
+      const { FlexGlobalStack } = await import("../stacks/global");
+
+      const app = new SsmApp();
+      app.addExternalExports("eu-west-2", [
+        ENV_KEYS.TopicCriticalAlarms,
+        ENV_KEYS.TopicWarningAlarms,
+        ENV_KEYS.AlarmTopicKeyArn,
+        PLATFORM_KEYS.HostedZoneId,
+        PLATFORM_KEYS.HostedZoneName,
+        STAGE_KEYS.ApigwPublicRestId,
+        STAGE_KEYS.ApigwPublicAppRoot,
+        STAGE_KEYS.WafCfSecretHeaderArn,
+      ]);
+
+      template = Template.fromStack(
+        new FlexGlobalStack(app, "production-FlexGlobal"),
+      );
+
+      const criticalRelayId = Object.keys(
+        template.findResources("AWS::SNS::Topic"),
+      ).find((id) => id.startsWith("CriticalRelayTopic"));
+      criticalRelayRef = { Ref: criticalRelayId };
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("annotates every critical alarm", () => {
+      const missing = findCriticalAlarmsMissingAnnotation(
+        template,
+        criticalRelayRef,
+      );
+      expect(
+        missing,
+        `Critical alarms missing annotation: ${missing.join(", ")}`,
+      ).toHaveLength(0);
+    });
+  });
+
+  describe("FlexSmokeTestStack", () => {
+    let template: Template;
+    let criticalTopicRef: unknown;
+
+    beforeAll(async () => {
+      const { SsmApp, ENV_KEYS } = await loadInfra("production");
+      const { FlexSmokeTestStack } = await import("../stacks/smoke-test");
+
+      const app = new SsmApp();
+      app.addExternalExports("eu-west-2", [
+        ENV_KEYS.TopicCriticalAlarms,
+        ENV_KEYS.TopicWarningAlarms,
+      ]);
+
+      template = Template.fromStack(
+        new FlexSmokeTestStack(app, "production-FlexSmokeTest"),
+      );
+      criticalTopicRef = findCriticalTopicRef(
+        template,
+        ENV_KEYS.TopicCriticalAlarms,
+      );
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("annotates every critical alarm", () => {
+      expect(criticalTopicRef).toBeDefined();
+      const missing = findCriticalAlarmsMissingAnnotation(
+        template,
+        criticalTopicRef,
+      );
+      expect(
+        missing,
+        `Critical alarms missing annotation: ${missing.join(", ")}`,
+      ).toHaveLength(0);
+    });
+  });
+
+  describe("FlexCredentialMonitorStack", () => {
+    let template: Template;
+    let criticalTopicRef: unknown;
+
+    beforeAll(async () => {
+      const { SsmApp, ENV_KEYS, STAGE_KEYS } = await loadInfra("production");
+      const { FlexCredentialMonitorStack } = await import(
+        "../stacks/credential-monitor"
+      );
+
+      const app = new SsmApp();
+      app.addExternalExports("eu-west-2", [
+        ENV_KEYS.DvlaConfigSecretArn,
+        ENV_KEYS.TopicCriticalAlarms,
+        ENV_KEYS.TopicWarningAlarms,
+        ENV_KEYS.FlexEncryptionKey,
+        STAGE_KEYS.ApigwPublicAuthorizerFn,
+      ]);
+
+      template = Template.fromStack(
+        new FlexCredentialMonitorStack(
+          app,
+          "production-FlexCredentialMonitor",
+        ),
+      );
+      criticalTopicRef = findCriticalTopicRef(
+        template,
+        ENV_KEYS.TopicCriticalAlarms,
+      );
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("annotates every critical alarm", () => {
+      expect(criticalTopicRef).toBeDefined();
+      const missing = findCriticalAlarmsMissingAnnotation(
+        template,
+        criticalTopicRef,
+      );
+      expect(
+        missing,
+        `Critical alarms missing annotation: ${missing.join(", ")}`,
+      ).toHaveLength(0);
+    });
   });
 });

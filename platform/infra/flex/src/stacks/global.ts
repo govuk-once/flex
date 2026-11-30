@@ -163,7 +163,7 @@ export class FlexGlobalStack extends BaseStack {
     return { restApi };
   }
 
-  #createCloudfrontWebAcl({ criticalAction, warningAction }: AlarmActionProps) {
+  #createCloudfrontWebAcl({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
     const e2eBypassSecret = new Secret(this, "E2EBypassSecret", {
       secretName: `/${stage}/flex-secret/waf/e2e-bypass`,
       generateSecretString: {
@@ -319,6 +319,7 @@ export class FlexGlobalStack extends BaseStack {
       webAclMetricName,
       managedRuleMetricNames: Object.values(metricName),
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -328,6 +329,7 @@ export class FlexGlobalStack extends BaseStack {
   #createCloudfrontDistribution({
     cert,
     criticalAction,
+    criticalAlarmNameSuffix,
     domainName,
     openApiSpecBucket,
     restApi,
@@ -466,6 +468,7 @@ export class FlexGlobalStack extends BaseStack {
       alarmNamePrefix: `${stage}-cloudfront`,
       distribution,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       // Ephemeral and development stages don't have enough traffic for this to work
       trafficCliff: env !== Environment.development,
@@ -493,6 +496,7 @@ export class FlexGlobalStack extends BaseStack {
   #createCloudfrontShield({
     distribution,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   }: {
     distribution: Distribution;
@@ -512,6 +516,7 @@ export class FlexGlobalStack extends BaseStack {
         alarmNamePrefix: `${stage}-shield`,
         resourceArn: distribution.distributionArn,
         criticalAction,
+        criticalAlarmNameSuffix,
         warningAction,
       });
       (
