@@ -36,8 +36,7 @@ Aspects.of(app).add(new EncryptLogGroups());
 if (!persistent) {
   Aspects.of(app).add(new DestroyEphemeralKeys());
   Aspects.of(app).add(new DestroyEphemeralLogGroups());
-  // Set DEPLOY_ALARMS=true to deploy alarms to a personal stage, e.g. to
-  // work on them
+  // Set DEPLOY_ALARMS=true to keep alarms in a personal stage
   if (process.env.DEPLOY_ALARMS !== "true") {
     Aspects.of(app).add(new OmitEphemeralAlarms());
   }

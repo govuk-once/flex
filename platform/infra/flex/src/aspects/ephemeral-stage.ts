@@ -8,8 +8,8 @@ import { IConstruct } from "constructs";
 const KEY_PENDING_WINDOW_DAYS = 7;
 
 /**
- * KMS keys default to RETAIN, so every torn-down ephemeral stage used to
- * leave its keys behind at $1 a month each. Ephemeral stages delete them.
+ * KMS keys default to RETAIN, we need to explicitly remove them for
+ * ephemeral environments
  */
 export class DestroyEphemeralKeys implements IAspect {
   public visit(node: IConstruct): void {
@@ -21,9 +21,8 @@ export class DestroyEphemeralKeys implements IAspect {
 }
 
 /**
- * Log groups default to RETAIN, so every torn-down ephemeral stage used to
- * leave ~60 behind. Each one is re-checked daily by AWS Config rules and
- * keeps its KMS key alive. Ephemeral stages delete them, with their logs.
+ * Log groups default to RETAIN, we need to explicitly remove them for
+ * ephemeral environments.
  */
 export class DestroyEphemeralLogGroups implements IAspect {
   public visit(node: IConstruct): void {
@@ -34,9 +33,7 @@ export class DestroyEphemeralLogGroups implements IAspect {
 }
 
 /**
- * Nobody acts on alarms in an ephemeral stage, but each one is billed by the
- * metric for as long as the stage exists. Composite alarms are removed with
- * the alarms they read, so nothing is left referencing a removed alarm.
+ * We don't need alarms in ephemeral envs
  */
 export class OmitEphemeralAlarms implements IAspect {
   public visit(node: IConstruct): void {
