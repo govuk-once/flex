@@ -844,7 +844,7 @@ describe("UDP Service Gateway", () => {
     });
   });
 
-  describe("POST /v1/activity/pages", () => {
+  describe("POST /v1/personalisation/activity/pages", () => {
     const now = new Date("2026-09-14T12:00:00.000Z");
     const [mockPage] = mockPages;
     const mockHeadersRequestedAt = {
@@ -868,14 +868,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/activity/pages", {
+        .post("/v1/personalisation/activity/pages", {
           headers: mockHeadersRequestedAt,
           body: { data: mockPage },
         })
         .reply(200);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/activity/pages", {
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -888,7 +888,7 @@ describe("UDP Service Gateway", () => {
     });
   });
 
-  describe("POST /v1/activity/pages validation", () => {
+  describe("POST /v1/personalisation/activity/pages validation", () => {
     const [mockPage] = mockPages;
 
     it.for([
@@ -897,7 +897,7 @@ describe("UDP Service Gateway", () => {
       { reason: "id is missing", page: { ...mockPage, id: undefined } },
     ])("returns 400 when $reason", async ({ page }, { platform }) => {
       const result = await handler(
-        platform.gatewayEvent.post("/v1/activity/pages", {
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },

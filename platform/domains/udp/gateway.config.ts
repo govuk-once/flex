@@ -162,7 +162,7 @@ export const { config, createHandler } = defineGateway({
       body: domainSearchesSchema,
       response: domainSearchesSchema,
     },
-    "POST /v1/activity/pages": {
+    "POST /v1/personalisation/activity/pages": {
       name: "addVisitedPage",
       headers: {
         requestingServiceUserId: {
