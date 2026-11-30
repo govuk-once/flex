@@ -37,12 +37,12 @@ The local council routes are not deployed to development, staging or production 
 
 Data recorded from what a user does.
 
-| Name                                                       | Access | Description                                          | Code                                                         |
-| ---------------------------------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------ |
-| [`PATCH /v1/activity/searches`](#patch-v1activitysearches) | Public | Add a search to the user's collection                | [View](./src/handlers/v1/activity/searches/patch.ts)         |
-| [`GET /v1/activity/searches`](#get-v1activitysearches)     | Public | Retrieve user searches                               | [View](./src/handlers/v1/activity/searches/get.ts)           |
-| [`DELETE /v1/activity/searches`](#patch-v1searches)        | Public | Delete all searches from the user's collection       | [View](./src/handlers/v1/activity/searches/delete.ts)        |
-| [`DELETE /v1/activity/searches/:term`](#patch-v1searches)  | Public | Delete a specified search from the user's collection | [View](./src/handlers/v1/activity/searches/[term]/delete.ts) |
+| Name                                                                   | Access | Description                                          | Code                                                         |
+| ---------------------------------------------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------ |
+| [`PATCH /v1/activity/searches`](#patch-v1activitysearches)             | Public | Add a search to the user's collection                | [View](./src/handlers/v1/activity/searches/patch.ts)         |
+| [`GET /v1/activity/searches`](#get-v1activitysearches)                 | Public | Retrieve user searches                               | [View](./src/handlers/v1/activity/searches/get.ts)           |
+| [`DELETE /v1/activity/searches`](#delete-v1activitysearches)           | Public | Delete all searches from the user's collection       | [View](./src/handlers/v1/activity/searches/delete.ts)        |
+| [`DELETE /v1/activity/searches/:term`](#delete-v1activitysearchesterm) | Public | Delete a specified search from the user's collection | [View](./src/handlers/v1/activity/searches/[term]/delete.ts) |
 
 ---
 
