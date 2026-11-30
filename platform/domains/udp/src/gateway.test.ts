@@ -909,21 +909,12 @@ describe("UDP Service Gateway", () => {
   });
 
   describe("POST /v1/personalisation/activity/pages", () => {
-    const now = new Date("2026-09-14T12:00:00.000Z");
+    useFixedDate();
+
     const [mockPage] = mockPages;
-    const mockHeadersRequestedAt = {
-      ...mockHeaders.withServiceUserId(mockRequestingServiceUserId),
-      "requested-at": now.toISOString(),
-    };
 
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(now);
-    });
-
-    it.afterEach(() => {
-      vi.useRealTimers();
     });
 
     it("stores a visited page for the requesting user", async ({
@@ -933,7 +924,7 @@ describe("UDP Service Gateway", () => {
       http
         .url(mockConsumerConfig.apiUrl)
         .post("/v1/personalisation/activity/pages", {
-          headers: mockHeadersRequestedAt,
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockPage },
         })
         .reply(200);

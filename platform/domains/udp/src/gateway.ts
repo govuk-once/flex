@@ -234,12 +234,9 @@ export const handler = createHandler({
       headers: { requestingServiceUserId },
     }) => {
       return api.post("/v1/personalisation/activity/pages", {
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-          "requested-at": new Date().toISOString(),
-        },
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
         body: { data: body },
       });
     },
