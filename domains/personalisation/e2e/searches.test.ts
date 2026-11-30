@@ -210,58 +210,6 @@ describe.runIf(isDomainDeployed(config))(
           expect(searches).toHaveLength(numFoundSearches);
         });
 
-        it("delete returns 401 when no auth is provided", async ({
-          cloudfront,
-        }) => {
-          const result = await cloudfront.client.delete(endpoint, {
-            params: { term: "" },
-          });
-
-          expect(result.status).toBe(401);
-        });
-
-        it("delete returns 201 with updated user searches", async ({
-          cloudfront,
-          udpUser: _,
-          authHeader,
-        }) => {
-          let result = await cloudfront.client.patch(endpoint, {
-            headers: authHeader,
-            body: {
-              term: "A New Search uvw",
-              timestamp: "2026-11-04T13:45:00Z",
-            },
-          });
-
-          expect(result.status).toBe(201);
-
-          result = await cloudfront.client.get(endpoint, {
-            headers: authHeader,
-          });
-
-          expect(result.status).toBe(200);
-          expect(result.body).toBeDefined();
-
-          result = await cloudfront.client.delete(endpoint, {
-            headers: authHeader,
-          });
-
-          expect(result.status).toBe(201);
-          expect(result.body).toBeUndefined();
-
-          result = await cloudfront.client.get(endpoint, {
-            headers: authHeader,
-          });
-
-          expect(result.status).toBe(200);
-          expect(result.body).toBeDefined();
-
-          const userSearches = result.body as UserSearches;
-          const searches = userSearches.searches.selectedSearches;
-
-          expect(searches).toHaveLength(0);
-        });
-
         it("delete returns 200 when no match can be found", async ({
           cloudfront,
           udpUser: _,
@@ -281,9 +229,7 @@ describe.runIf(isDomainDeployed(config))(
         it("delete returns 401 when no auth is provided", async ({
           cloudfront,
         }) => {
-          const result = await cloudfront.client.delete(endpoint, {
-            params: { term: "" },
-          });
+          const result = await cloudfront.client.delete(`${endpoint}/xyz`);
 
           expect(result.status).toBe(401);
         });
