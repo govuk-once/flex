@@ -941,6 +941,35 @@ describe("UDP Service Gateway", () => {
 
       expect(result).toStrictEqual(platform.gatewayResult(200));
     });
+
+    it("returns 409 when upstream reports a conflict", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: mockPage },
+        })
+        .reply(409);
+
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: mockPage,
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(409, {
+          body: { message: "Conflict" },
+        }),
+      );
+    });
   });
 
   describe("POST /v1/personalisation/activity/pages validation", () => {
