@@ -14,6 +14,17 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
+      const { status } = postResult.error;
+
+      if (status === 409) {
+        logger.error("Delete rejected because a newer version already exists", {
+          status,
+          userId: auth.userId,
+        });
+
+        throw new createHttpError.Conflict();
+      }
+
       logger.error(
         `Post of empty (deleted) collection returned error ${JSON.stringify(postResult.error)}`,
         {

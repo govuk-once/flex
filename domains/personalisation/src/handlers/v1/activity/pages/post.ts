@@ -10,9 +10,19 @@ export const handler = route(
     });
 
     if (!result.ok) {
-      logger.error("Failed to add visited page", {
-        status: result.error.status,
-      });
+      const { status } = result.error;
+
+      if (status === 409) {
+        logger.error("Update rejected because a newer version already exists", {
+          status,
+          userId: auth.userId,
+        });
+
+        throw new createHttpError.Conflict();
+      }
+
+      logger.error("Failed to add visited page", { status });
+
       throw new createHttpError.BadGateway();
     }
 

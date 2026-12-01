@@ -45,6 +45,26 @@ describe("POST /v1/activity/pages", () => {
     expect(result.statusCode).toBe(400);
   });
 
+  it("returns 409 when UDP write timestamps are out-of-sequence", async ({
+    http,
+    sdk,
+  }) => {
+    http
+      .gateway("udp")
+      .post(gatewayEndpoint, {
+        headers: { "requesting-service-user-id": userId },
+        body: page,
+      })
+      .reply(409);
+
+    const result = await handler(
+      sdk.event.post(endpoint, { auth: userId, body: page }),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(409);
+  });
+
   it("returns 502 when the UDP integration fails", async ({ http, sdk }) => {
     http
       .gateway("udp")
