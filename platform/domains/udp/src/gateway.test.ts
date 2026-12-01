@@ -853,12 +853,16 @@ describe("UDP Service Gateway", () => {
       http,
       platform,
     }) => {
+      const [mockPage] = mockPages;
       http
         .url(mockConsumerConfig.apiUrl)
         .get("/v1/personalisation/activity/pages", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
-        .reply(200, { data: mockPages });
+        .reply(200, {
+          data: mockPage,
+          last_updated: "2026-12-01T11:11:28.952Z",
+        });
 
       const result = await handler(
         platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
@@ -870,11 +874,11 @@ describe("UDP Service Gateway", () => {
       );
 
       expect(result).toStrictEqual(
-        platform.gatewayResult(200, { body: mockPages }),
+        platform.gatewayResult(200, { body: [mockPage] }),
       );
     });
 
-    it("returns an empty list when the user has no visited pages", async ({
+    it("returns 404 when UDP does not know the user", async ({
       http,
       platform,
     }) => {
@@ -883,7 +887,7 @@ describe("UDP Service Gateway", () => {
         .get("/v1/personalisation/activity/pages", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
-        .reply(200, { data: [] });
+        .reply(404, { key: "value" });
 
       const result = await handler(
         platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
@@ -894,7 +898,11 @@ describe("UDP Service Gateway", () => {
         platform.context(),
       );
 
-      expect(result).toStrictEqual(platform.gatewayResult(200, { body: [] }));
+      expect(result).toStrictEqual(
+        platform.gatewayResult(404, {
+          body: { message: "Not Found", error: { key: "value" } },
+        }),
+      );
     });
   });
 

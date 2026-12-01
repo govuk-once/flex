@@ -249,7 +249,7 @@ export const handler = createHandler({
       resources: { consumerConfig },
       headers: { requestingServiceUserId },
     }) => {
-      const result = await api.get("/v1/personalisation/activity/pages", {
+      return api.get("/v1/personalisation/activity/pages", {
         schema: VisitedPagesResponseSchema,
         headers: {
           "x-api-key": consumerConfig.apiKey,
@@ -257,8 +257,6 @@ export const handler = createHandler({
           "requesting-service-user-id": requestingServiceUserId,
         },
       });
-
-      return mapApiResult(result, ({ data }) => data);
     },
     "POST /v1/personalisation/activity/pages": ({
       clients: { api },
