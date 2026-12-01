@@ -189,6 +189,7 @@ jobs:
 
       - name: SonarCloud Security Findings to Jira
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continues-on-error: true
         env:
           SONAR_URL: ${{ secrets.SONAR_URL }}
           SONAR_TOKEN_FLEX: ${{ secrets.SONAR_TOKEN_FLEX }}
