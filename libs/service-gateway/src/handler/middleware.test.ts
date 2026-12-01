@@ -30,7 +30,7 @@ describe("buildMiddleware", () => {
     buildMiddleware(createMiddlewareOptions());
 
     expect(injectLambdaContext).toHaveBeenCalledExactlyOnceWith(logger, {
-      clearState: true,
+      resetKeys: true,
       correlationIdPath: 'headers."x-correlation-id"',
     });
     expect(mockInstance.use).toHaveBeenCalledExactlyOnceWith(loggingMiddleware);

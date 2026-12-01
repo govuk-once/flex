@@ -5,7 +5,7 @@ import { commonRequestSchema, DrivingLicenceNumber } from "../common";
 
 const BaseShareCodeSchema = z.object({
   tokenId: z.uuid({
-    message: "The universally unique id for a token",
+    error: "The universally unique id for a token",
   }),
 
   token: z
@@ -13,8 +13,7 @@ const BaseShareCodeSchema = z.object({
     .min(8)
     .max(8)
     .regex(/^[^aeilouAEIOU01]{8}$/, {
-      message:
-        "A driver licence share token (8 chars, excluding vowels and 0/1)",
+      error: "A driver licence share token (8 chars, excluding vowels and 0/1)",
     }),
 
   drivingLicenceNumber: DrivingLicenceNumber.describe(
@@ -22,7 +21,7 @@ const BaseShareCodeSchema = z.object({
   ),
 
   driverId: z.uuid({
-    message: "Unique identifier for a driver in the format of a V4 UUID",
+    error: "Unique identifier for a driver in the format of a V4 UUID",
   }),
 
   documentReference: z
@@ -30,15 +29,15 @@ const BaseShareCodeSchema = z.object({
     .min(8)
     .max(8)
     .regex(/^[a-zA-Z0-9]*$/, {
-      message: "A driver licence share document reference",
+      error: "A driver licence share document reference",
     }),
 
   created: z.iso.datetime({
-    message: "The date-time the token was created",
+    error: "The date-time the token was created",
   }),
 
   expiry: z.iso.datetime({
-    message: "The date-time the token will expire",
+    error: "The date-time the token will expire",
   }),
 
   status: z
@@ -63,7 +62,7 @@ export const ShareCodeSchema = z
         .literal("cancelled")
         .describe("The state of a cancelled share driving licence token"),
       cancelled: z.iso.datetime({
-        message: "The date-time the token was cancelled",
+        error: "The date-time the token was cancelled",
       }),
     }),
 
