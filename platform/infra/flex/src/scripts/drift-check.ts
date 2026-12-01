@@ -176,6 +176,14 @@ async function checkStack(artifact: StackArtifact, stackName: string) {
   if (isBlockingStackStatus(status)) {
     return [`stack is ${status}, so cdk deploy cannot update it`];
   }
+  // The first create failed, so the stack has no resources to check, and
+  // cdk deploy deletes it and creates it again
+  if (status === "ROLLBACK_COMPLETE") {
+    console.log(
+      `${stackName}: ROLLBACK_COMPLETE, cdk deploy will delete and recreate it`,
+    );
+    return [];
+  }
 
   const drifts = filterDrift(
     unprefixedStackName(stackName, stage),
