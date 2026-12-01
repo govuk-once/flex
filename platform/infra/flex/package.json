@@ -31,8 +31,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@aws-sdk/client-cloudformation": "3.1175.0",
-    "@aws-sdk/credential-providers": "3.1175.0",
+    "@aws-sdk/client-cloudformation": "3.1176.0",
+    "@aws-sdk/credential-providers": "3.1176.0",
     "@flex/config": "workspace:*",
     "@flex/utils": "workspace:*",
     "@types/node": "26.6.6",

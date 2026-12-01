@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/parameters": "2.37.0",
-    "@aws-sdk/client-secrets-manager": "3.1175.0",
+    "@aws-sdk/client-secrets-manager": "3.1176.0",
     "@flex/logging": "workspace:*",
     "@flex/telemetry": "workspace:*",
     "@middy/core": "7.9.2",
