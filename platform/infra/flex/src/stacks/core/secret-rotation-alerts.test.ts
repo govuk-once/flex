@@ -92,7 +92,7 @@ describe("createSecretRotationFailureAlert", () => {
     );
 
     const message = JSON.parse(
-      (transformer?.InputTemplate ?? "{}").replace(/<[^>]+>/g, "placeholder"),
+      (transformer?.InputTemplate ?? "{}").replace(/<[^<>]+>/g, "placeholder"),
     ) as {
       version: string;
       source: string;

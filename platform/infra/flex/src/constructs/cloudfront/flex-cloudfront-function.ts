@@ -73,8 +73,8 @@ export class FlexCloudfrontFunction extends Construct {
   private postProcessCloudFrontFunctionCode(code: string): string {
     // Check for arrow function assignments - CloudFront Functions require function declarations
     const arrowFunctionPatterns = [
-      /(?:^|,|const\s+|let\s+)(handler)\s*=\s*[^=]*=>/, // handler=event=> or const handler=event=>
-      /export\s+(const|let)\s+handler\s*=\s*[^=]*=>/, // export const handler=event=>
+      /(?:^|,|const\s+|let\s+)(handler)\s*=[^=]*=>/, // handler=event=> or const handler=event=>
+      /export\s+(const|let)\s+handler\s*=[^=]*=>/, // export const handler=event=>
     ];
 
     for (const pattern of arrowFunctionPatterns) {
@@ -87,7 +87,10 @@ export class FlexCloudfrontFunction extends Construct {
     }
 
     // Remove export statements at the end: export{handler}; or export { handler };
-    let processedCode = code.replace(/export\s*\{\s*handler\s*\}\s*;?\s*$/, "");
+    let processedCode = code.replace(
+      /export\s*\{\s*handler\s*\}\s*(?:;\s*)?$/,
+      "",
+    );
 
     // Handle regular function exports: export function handler(...)
     processedCode = processedCode.replace(
