@@ -1,27 +1,10 @@
 import { getEnvConfig, isStageAllowed } from "@flex/utils";
 
+import { getDomainRouteEntries } from "../route/route-entries";
 import type { DomainConfig, DomainRoutes, IacDomainConfig } from "../types";
 
 export function isDomainDeployed(config: IacDomainConfig) {
   return isStageAllowed(config.environments, getEnvConfig().stage);
-}
-
-function findRouteByKey(routes: IacDomainConfig["routes"], routeKey: string) {
-  for (const [version, paths] of Object.entries(routes)) {
-    for (const [path, methods] of Object.entries(paths)) {
-      for (const [method, gateways] of Object.entries(methods)) {
-        for (const gateway of ["public", "private"] as const) {
-          const config = gateways[gateway];
-
-          if (!config) continue;
-
-          const key = `${method} /${version}${path}${gateway === "private" ? " [private]" : ""}`;
-
-          if (key === routeKey) return config;
-        }
-      }
-    }
-  }
 }
 
 export function isRouteDeployed<Config extends DomainConfig>(
@@ -32,7 +15,9 @@ export function isRouteDeployed<Config extends DomainConfig>(
 
   if (!isStageAllowed(config.environments, stage)) return false;
 
-  const routeConfig = findRouteByKey(config.routes, routeKey);
+  const routeConfig = getDomainRouteEntries(config.routes).find(
+    (entry) => entry.routeKey === routeKey,
+  )?.routeConfig;
 
   if (!routeConfig) return false;
 
