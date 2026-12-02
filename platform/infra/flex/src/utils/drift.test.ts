@@ -482,7 +482,8 @@ describe("fromDetection", () => {
 describe("isBlockingStackStatus", () => {
   it.for([
     ["UPDATE_ROLLBACK_FAILED", true],
-    ["ROLLBACK_COMPLETE", true],
+    ["ROLLBACK_COMPLETE", false],
+    ["ROLLBACK_FAILED", true],
     ["UPDATE_IN_PROGRESS", true],
     ["UPDATE_COMPLETE", false],
     ["UPDATE_ROLLBACK_COMPLETE", false],

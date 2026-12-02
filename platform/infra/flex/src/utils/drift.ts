@@ -177,14 +177,12 @@ function matchesRewrites(
 
 /**
  * Stack statuses that stop `cdk deploy` from updating the stack, so the
- * deploy would fail before it changes anything.
+ * deploy would fail before it changes anything. ROLLBACK_COMPLETE is not
+ * one: cdk deploy deletes a stack whose first create failed and creates it
+ * again.
  */
 export function isBlockingStackStatus(status: string): boolean {
-  return (
-    status.endsWith("_FAILED") ||
-    status.endsWith("_IN_PROGRESS") ||
-    status === "ROLLBACK_COMPLETE"
-  );
+  return status.endsWith("_FAILED") || status.endsWith("_IN_PROGRESS");
 }
 
 export function unprefixedStackName(stackName: string, stage: string): string {
