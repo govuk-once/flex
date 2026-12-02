@@ -1,0 +1,340 @@
+import { createHmac, randomUUID, sign } from "node:crypto";
+
+import {
+  GenerateMacCommand,
+  KMSClient,
+  SignCommand,
+} from "@aws-sdk/client-kms";
+import { config } from "@domain";
+import type { InferRouteContext } from "@flex/sdk";
+import { Environment } from "@flex/utils";
+import type { PaymentToken } from "@schemas/payment-token";
+import type { CustomerVehicleSchema } from "@schemas/vehicle";
+import createHttpError from "http-errors";
+import * as jose from "jose";
+import type { z } from "zod";
+
+import {
+  DEFAULT_DEV_SEED,
+  deriveDevPaymentTokenKeys,
+  DEV_ENCRYPTION_ALG,
+  type DevPaymentTokenKeys,
+} from "./payment-token-dev-keys";
+
+type PaymentTokenContext = InferRouteContext<
+  typeof config,
+  "POST /v1/customer/vehicle/:id/payment-token"
+>;
+
+type Logger = PaymentTokenContext["logger"];
+
+type CustomerVehicle = z.output<
+  typeof CustomerVehicleSchema
+>["customerVehicleDetails"];
+
+type NonceInputs = Pick<
+  CustomerVehicle,
+  "vehicleId" | "taxStatus" | "taxedUntil"
+>;
+
+/**
+ * TODO: confirm claim names, issuer and audience with DVLA
+ */
+const ISSUER = "flex";
+const AUDIENCE = "dvla-payments";
+const TOKEN_TTL_SECONDS = 120;
+
+/** Bump when the nonce inputs change so new nonces never collide with old ones */
+const NONCE_VERSION = "v1";
+
+const ENCRYPTION_ALG = "RSA-OAEP-256";
+const CONTENT_ENCRYPTION = "A256GCM";
+const SIGNING_ALG = "ES256";
+const P256_COORDINATE_LENGTH = 32;
+
+/** Stages that must use the real KMS keys and never fall back to dev keys */
+const KMS_REQUIRED_STAGES: readonly string[] = [
+  Environment.staging,
+  Environment.production,
+];
+
+const kmsClient = new KMSClient({ region: process.env.AWS_REGION });
+
+interface EncryptionKey {
+  kid: string;
+  alg: string;
+  key: CryptoKey | jose.KeyObject;
+}
+
+/**
+ * Signs with, and derives nonces from, either the KMS keys or the dev keys.
+ * `sign` returns the raw `r || s` signature JWS expects.
+ */
+interface TokenKeys {
+  signingKid: string;
+  sign: (signingInput: Buffer) => Promise<Buffer>;
+  mac: (message: Buffer) => Promise<Buffer>;
+  /** Set only for dev keys: used when DVLA's JWKS has no usable key */
+  fallbackEncryptionKey?: EncryptionKey;
+}
+
+/**
+ * Builds a short-lived token for the DVLA payment flow: a signed JWT,
+ * encrypted to DVLA's published encryption key.
+ */
+export async function createPaymentToken(
+  ctx: PaymentTokenContext,
+  linkingId: string,
+  vehicle: CustomerVehicle,
+): Promise<PaymentToken> {
+  const keys = getTokenKeys(ctx.logger);
+
+  const [encryptionKey, nonce] = await Promise.all([
+    getEncryptionKey(ctx, keys),
+    createNonce(ctx.logger, keys, linkingId, vehicle),
+  ]);
+
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + TOKEN_TTL_SECONDS;
+
+  const signedJwt = await signJwt(ctx.logger, keys, {
+    iss: ISSUER,
+    aud: AUDIENCE,
+    linking_id: linkingId,
+    vrm: vehicle.registrationNumber,
+    iat,
+    exp,
+    jti: randomUUID(),
+    nonce,
+  });
+
+  const token = await new jose.CompactEncrypt(
+    new TextEncoder().encode(signedJwt),
+  )
+    .setProtectedHeader({
+      alg: encryptionKey.alg,
+      enc: CONTENT_ENCRYPTION,
+      cty: "JWT",
+      kid: encryptionKey.kid,
+    })
+    .encrypt(encryptionKey.key);
+
+  return { token, expiresAt: new Date(exp * 1000).toISOString() };
+}
+
+/**
+ * Uses the KMS keys when their ARNs are configured. Until the keys exist (see
+ * the KMS constraints in the spike brief), personal and PR stages fall back to
+ * dev keys derived from a seed; staging and production never do.
+ */
+function getTokenKeys(logger: Logger): TokenKeys {
+  const { paymentTokenSigningKey, paymentTokenNonceKey, FLEX_ENVIRONMENT } =
+    process.env;
+
+  if (paymentTokenSigningKey && paymentTokenNonceKey) {
+    return createKmsKeys(paymentTokenSigningKey, paymentTokenNonceKey);
+  }
+
+  if (FLEX_ENVIRONMENT && KMS_REQUIRED_STAGES.includes(FLEX_ENVIRONMENT)) {
+    logger.error("Payment token KMS keys are not configured");
+    throw new createHttpError.InternalServerError();
+  }
+
+  logger.warn("Payment token KMS keys are not configured, using dev keys");
+
+  return createDevKeys(
+    deriveDevPaymentTokenKeys(
+      process.env.FLEX_DVLA_PAYMENT_TOKEN_DEV_SEED ?? DEFAULT_DEV_SEED,
+    ),
+  );
+}
+
+function createKmsKeys(signingKeyArn: string, nonceKeyArn: string): TokenKeys {
+  return {
+    signingKid: signingKeyArn.split("/").at(-1) ?? signingKeyArn,
+    sign: async (signingInput) => {
+      const { Signature } = await kmsClient.send(
+        new SignCommand({
+          KeyId: signingKeyArn,
+          Message: signingInput,
+          MessageType: "RAW",
+          SigningAlgorithm: "ECDSA_SHA_256",
+        }),
+      );
+
+      if (!Signature) throw new Error("KMS Sign returned no Signature");
+
+      return derToJoseSignature(Signature);
+    },
+    mac: async (message) => {
+      const { Mac } = await kmsClient.send(
+        new GenerateMacCommand({
+          KeyId: nonceKeyArn,
+          Message: message,
+          MacAlgorithm: "HMAC_SHA_256",
+        }),
+      );
+
+      if (!Mac) throw new Error("KMS GenerateMac returned no Mac");
+
+      return Buffer.from(Mac);
+    },
+  };
+}
+
+function createDevKeys({
+  signing,
+  encryption,
+  nonceSecret,
+}: DevPaymentTokenKeys): TokenKeys {
+  return {
+    signingKid: signing.kid,
+    sign: (signingInput) =>
+      Promise.resolve(
+        sign("sha256", signingInput, {
+          key: signing.privateKey,
+          dsaEncoding: "ieee-p1363",
+        }),
+      ),
+    mac: (message) =>
+      Promise.resolve(
+        createHmac("sha256", nonceSecret).update(message).digest(),
+      ),
+    fallbackEncryptionKey: {
+      kid: encryption.kid,
+      alg: DEV_ENCRYPTION_ALG,
+      key: encryption.publicKey,
+    },
+  };
+}
+
+/**
+ * Picks DVLA's encryption key from their JWKS. DVLA list their current key
+ * first, so the first matching key is used. With dev keys, a JWKS that can't
+ * be fetched or has no encryption key falls back to the dev encryption key.
+ */
+async function getEncryptionKey(
+  { integrations, logger }: PaymentTokenContext,
+  { fallbackEncryptionKey }: TokenKeys,
+): Promise<EncryptionKey> {
+  const useFallback = (
+    reason: string,
+    details: Record<string, unknown> = {},
+  ) => {
+    if (!fallbackEncryptionKey) {
+      logger.error(reason, details);
+      throw new createHttpError.BadGateway();
+    }
+
+    logger.warn(`${reason}, using the dev encryption key`, details);
+
+    return fallbackEncryptionKey;
+  };
+
+  const result = await integrations.dvlaGetWellKnownJwk({});
+
+  if (!result.ok) {
+    return useFallback("Failed to fetch DVLA well-known JWKs", {
+      status: result.error.status,
+    });
+  }
+
+  const jwk = result.data.keys.find(
+    ({ use, alg }) =>
+      use === "enc" && (alg === undefined || alg === ENCRYPTION_ALG),
+  );
+
+  if (!jwk) return useFallback("DVLA JWKS does not contain an encryption key");
+
+  const { kty, n, e, kid } = jwk;
+
+  return {
+    kid,
+    alg: ENCRYPTION_ALG,
+    key: await jose.importJWK({ kty, n, e }, ENCRYPTION_ALG),
+  };
+}
+
+/**
+ * Deterministic for a vehicle and tax period, so DVLA can spot a repeat
+ * payment attempt however long after the first it arrives. It changes once
+ * DVLA record a payment and `taxedUntil` moves on.
+ */
+async function createNonce(
+  logger: Logger,
+  keys: TokenKeys,
+  linkingId: string,
+  { vehicleId, taxStatus, taxedUntil }: NonceInputs,
+) {
+  const message = [
+    NONCE_VERSION,
+    linkingId,
+    vehicleId,
+    taxStatus ?? "none",
+    taxedUntil ?? "none",
+  ].join("|");
+
+  try {
+    const mac = await keys.mac(Buffer.from(message));
+
+    return mac.toString("base64url");
+  } catch (error) {
+    logger.error("Failed to generate payment token nonce", { error });
+    throw new createHttpError.InternalServerError();
+  }
+}
+
+/**
+ * `jose` cannot sign with a remote key such as KMS, so the JWS is assembled by
+ * hand and only the signing input is passed to the key.
+ */
+async function signJwt(
+  logger: Logger,
+  keys: TokenKeys,
+  claims: jose.JWTPayload,
+) {
+  const header = { alg: SIGNING_ALG, typ: "JWT", kid: keys.signingKid };
+  const signingInput = [header, claims]
+    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+    .join(".");
+
+  try {
+    const signature = await keys.sign(Buffer.from(signingInput));
+
+    return `${signingInput}.${signature.toString("base64url")}`;
+  } catch (error) {
+    logger.error("Failed to sign payment token", { error });
+    throw new createHttpError.InternalServerError();
+  }
+}
+
+/**
+ * KMS returns ECDSA signatures DER-encoded (`SEQUENCE { INTEGER r, INTEGER s }`),
+ * but JWS needs the fixed-length `r || s` form (RFC 7518 section 3.4).
+ */
+export function derToJoseSignature(der: Uint8Array): Buffer {
+  if (der[0] !== 0x30) throw new Error("Invalid DER signature");
+
+  // P-256 signatures are at most 72 bytes, so the sequence length is one byte
+  let offset = 2;
+
+  const readInteger = () => {
+    if (der[offset] !== 0x02) throw new Error("Invalid DER signature");
+
+    const length = der[offset + 1] ?? 0;
+    const value = der.subarray(offset + 2, offset + 2 + length);
+    offset += 2 + length;
+
+    // Drop the leading zero DER adds to keep the integer positive, then pad
+    const trimmed = value.subarray(
+      Math.max(0, value.length - P256_COORDINATE_LENGTH),
+    );
+
+    return Buffer.concat([
+      Buffer.alloc(P256_COORDINATE_LENGTH - trimmed.length),
+      trimmed,
+    ]);
+  };
+
+  return Buffer.concat([readInteger(), readInteger()]);
+}

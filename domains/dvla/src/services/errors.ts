@@ -12,7 +12,8 @@ type Endpoints =
   | "POST /v1/share-code/:id/cancel"
   | "GET /v1/customer/licence"
   | "GET /v1/customer/vehicles"
-  | "GET /v1/customer/vehicle/:id";
+  | "GET /v1/customer/vehicle/:id"
+  | "POST /v1/customer/vehicle/:id/payment-token";
 
 const context = routeContext<Endpoints>;
 

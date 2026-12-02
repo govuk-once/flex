@@ -1,6 +1,6 @@
 import type { HttpFixture } from "@flex/testing";
 import { it, publicJWKS, validJwt } from "@flex/testing";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { handler } from "./gateway";
 
@@ -352,6 +352,49 @@ describe("DVLA Service Gateway", () => {
         }),
       );
       expect(secondResult).toStrictEqual(firstResult);
+    });
+
+    it("refetches the JWKS once the cache is an hour old", async ({
+      http,
+      platform,
+    }) => {
+      const ttl = 60 * 60 * 1000;
+      // Start well past any JWKS cached by earlier tests
+      const start = Date.now() + 10 * ttl;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+      const rotatedJwks = {
+        keys: [{ ...mockPublicJwks.keys[0], kid: "rotated-key" }],
+      };
+
+      // The secret cache also reads the clock, so each jump refetches it
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      http
+        .url(mockConsumerConfig.wellKnownJwkUrl)
+        .get("/.well-known/jwks.json")
+        .reply(200, mockPublicJwks)
+        .reply(200, rotatedJwks);
+
+      const event = platform.gatewayEvent.get("/v1/well-known-jwks");
+      const context = platform.context();
+      const { JwkSetSchema } = await import("./schemas/domain/wellKnownJwk");
+
+      const first = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl - 1);
+      const cached = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl);
+      const refetched = await handler(event, context);
+
+      clock.mockRestore();
+
+      expect(cached).toStrictEqual(first);
+      expect(refetched).toStrictEqual(
+        platform.gatewayResult(200, { body: JwkSetSchema.parse(rotatedJwks) }),
+      );
     });
   });
 

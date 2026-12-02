@@ -7,7 +7,10 @@ import { createHandler } from "../gateway.config";
 import { JwkSetSchema } from "./schemas/domain/wellKnownJwk";
 import type { JwkSet } from "./schemas/remote/wellKnownJwk";
 
-let jwksCache: ApiResult<JwkSet> | undefined;
+/** Refetch periodically so a key DVLA rotate in is picked up by warm Lambdas */
+const JWKS_CACHE_TTL_MS = 60 * 60 * 1000;
+
+let jwksCache: { result: ApiResult<JwkSet>; expiresAt: number } | undefined;
 let authCache: { result: ApiResult<unknown>; exp: number } | undefined;
 
 function getJwtExp(token: string): number | undefined {
@@ -121,13 +124,17 @@ const baseHandler = createHandler({
       });
     },
     "GET /v1/well-known-jwks": async ({ clients: { jwks } }) => {
-      if (jwksCache?.ok) return jwksCache;
+      if (jwksCache?.result.ok && jwksCache.expiresAt > Date.now()) {
+        return jwksCache.result;
+      }
 
       const result = await jwks.get("/.well-known/jwks.json", {
         schema: JwkSetSchema,
       });
 
-      if (result.ok) jwksCache = result;
+      if (result.ok) {
+        jwksCache = { result, expiresAt: Date.now() + JWKS_CACHE_TTL_MS };
+      }
 
       return result;
     },

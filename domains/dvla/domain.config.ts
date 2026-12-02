@@ -5,6 +5,8 @@ import {
   CustomerVehicleSchema,
   CustomerVehiclesSchema,
   DriversLicenceSchema,
+  JwkSetSchema,
+  PaymentTokenSchema,
   SessionSchema,
   ShareCodeResponseSchema,
   ShareCodeWithoutIdSchema,
@@ -25,6 +27,12 @@ export const { config, route, routeContext } = domain({
       scope: "stage",
     },
     encryptionKeyArn: { type: "kms", path: "/flex-secret/encryption-key" },
+    /**
+     * TODO: add `paymentTokenSigningKey` and `paymentTokenNonceKey` KMS
+     * resources (and to the payment-token route) once the keys exist and the
+     * platform can grant kms:Sign / kms:GenerateMac. Until then the route
+     * uses dev keys on personal and PR stages.
+     */
   },
   integrations: {
     dvlaUnlinkUser: {
@@ -48,6 +56,12 @@ export const { config, route, routeContext } = domain({
       target: "dvla",
       route: "GET /v1/vehicle-enquiry/*",
       response: VehicleSchema,
+    },
+    dvlaGetWellKnownJwk: {
+      type: "gateway",
+      target: "dvla",
+      route: "GET /v1/well-known-jwks",
+      response: JwkSetSchema,
     },
     udpGetLinkingId: {
       type: "domain",
@@ -113,6 +127,21 @@ export const { config, route, routeContext } = domain({
             ],
             resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: CustomerVehicleSchema,
+          },
+        },
+      },
+      "/customer/vehicle/:id/payment-token": {
+        POST: {
+          public: {
+            name: "post-customer-vehicle-payment-token",
+            integrations: [
+              "dvlaAuthenticate",
+              "dvlaGetCustomerVehicle",
+              "dvlaGetWellKnownJwk",
+              "udpGetLinkingId",
+            ],
+            resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
+            response: PaymentTokenSchema,
           },
         },
       },
