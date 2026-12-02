@@ -1,9 +1,14 @@
 import { logger } from "@flex/logging";
 import { it } from "@flex/testing";
 import type { HttpMethod, LogLevel } from "@flex/utils";
-import { HeaderValidationError, RequestBodyParseError } from "@flex/utils";
+import {
+  HeaderValidationError,
+  QueryParametersParseError,
+  RequestBodyParseError,
+} from "@flex/utils";
 import createHttpError from "http-errors";
 import { beforeEach, describe, expect, vi } from "vitest";
+import type { ZodError } from "zod";
 import { z } from "zod";
 
 import { getCorrelationId } from "../correlation";
@@ -526,6 +531,32 @@ describe("createRouteHandler", () => {
       expect(result).toStrictEqual(
         sdk.result(400, {
           body: { message: error.message, type: "validation_error" },
+        }),
+      );
+    });
+
+    it("returns 400 with error details when query parameter validation failed", async ({
+      sdk,
+    }) => {
+      const error = new QueryParametersParseError({
+        issues: [{ path: ["page"], message: "Required" }],
+      } as ZodError);
+
+      mockHandlerFn.mockRejectedValue(error);
+
+      const result = await invokeRoute();
+
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        "Invalid query parameters",
+        { errors: error.errors },
+      );
+      expect(result).toStrictEqual(
+        sdk.result(400, {
+          body: {
+            message: error.message,
+            type: "validation_error",
+            errors: [{ field: "page", message: "Required" }],
+          },
         }),
       );
     });
