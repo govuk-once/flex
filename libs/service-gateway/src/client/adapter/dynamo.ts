@@ -98,7 +98,7 @@ async function paginate(
           ? new ScanCommand(buildCommand(startKey))
           : new QueryCommand(buildCommand(startKey));
 
-      const result = await client.send(command);
+      const result = await client.send(command); // NOSONAR S9382 each page needs the previous LastEvaluatedKey
 
       items.push(...(result.Items ?? []));
       startKey = result.LastEvaluatedKey;
