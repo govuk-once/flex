@@ -1,4 +1,5 @@
 import { logger } from "@flex/logging";
+import { emitTelemetry, TelemetryEvent } from "@flex/telemetry";
 import { it } from "@flex/testing";
 import type { HttpMethod, LogLevel } from "@flex/utils";
 import {
@@ -13,6 +14,7 @@ import { z } from "zod";
 
 import { getCorrelationId } from "../correlation";
 import type { LambdaContext, LambdaEvent } from "../types";
+import { clearTmp } from "../utils/cleanup";
 import { AuthorizationError } from "../utils/errors";
 import { buildHandlerContext } from "./build-context";
 import { createRouteContext, createRouteHandler } from "./create-route";
@@ -32,6 +34,8 @@ import type { RouteStore } from "./store";
 import { getRouteStore } from "./store";
 
 vi.mock("@flex/logging");
+vi.mock("@flex/telemetry");
+vi.mock("../utils/cleanup", () => ({ clearTmp: vi.fn() }));
 
 vi.mock("./build-context", () => ({ buildHandlerContext: vi.fn() }));
 vi.mock("./headers", () => ({ mergeHeaders: vi.fn() }));
@@ -88,8 +92,8 @@ function registerRoute() {
   return createRouteHandler(config)(routeKey, mockHandlerFn);
 }
 
-function invokeRoute() {
-  return registerRoute()(mockEvent, mockContext);
+function invokeRoute(event: LambdaEvent = mockEvent) {
+  return registerRoute()(event, mockContext);
 }
 
 describe("createRouteContext", () => {
@@ -634,6 +638,79 @@ describe("createRouteHandler", () => {
       mockHandlerFn.mockRejectedValue(new Error("Unexpected error"));
 
       await expect(invokeRoute()).rejects.toThrow("Unexpected error");
+    });
+
+    it.for([
+      {
+        reason: "header validation failed",
+        error: new HeaderValidationError(["x-required"]),
+        expected: [
+          [TelemetryEvent.request_validation_failed, { part: "headers" }],
+          [TelemetryEvent.domain_error_returned, { status: 400 }],
+        ],
+      },
+      {
+        reason: "body validation failed",
+        error: new RequestBodyParseError("Test error message"),
+        expected: [
+          [TelemetryEvent.request_validation_failed, { part: "body" }],
+          [TelemetryEvent.domain_error_returned, { status: 400 }],
+        ],
+      },
+      {
+        reason: "query parameter validation failed",
+        error: new QueryParametersParseError({
+          issues: [{ path: ["page"], message: "Required" }],
+        } as ZodError),
+        expected: [
+          [TelemetryEvent.request_validation_failed, { part: "query" }],
+          [TelemetryEvent.domain_error_returned, { status: 400 }],
+        ],
+      },
+      {
+        reason: "authorization failed",
+        error: new AuthorizationError(),
+        expected: [[TelemetryEvent.domain_error_returned, { status: 401 }]],
+      },
+      {
+        reason: "an http error is thrown",
+        error: new createHttpError.NotFound(),
+        expected: [[TelemetryEvent.domain_error_returned, { status: 404 }]],
+      },
+      {
+        reason: "an unhandled error is thrown",
+        error: new Error("Unexpected error"),
+        expected: [
+          [TelemetryEvent.error_thrown, { reason: "Unexpected error" }],
+          [TelemetryEvent.domain_error_returned, { status: 500 }],
+        ],
+      },
+    ] as const)(
+      "emits error telemetry when $reason",
+      async ({ error, expected }) => {
+        const path = "/v1/endpoint";
+        mockHandlerFn.mockRejectedValue(error);
+
+        await invokeRoute({ ...mockEvent, httpMethod: "GET", path }).catch(
+          () => undefined,
+        );
+
+        expect(vi.mocked(emitTelemetry).mock.calls).toStrictEqual([
+          [TelemetryEvent.domain_request_received, { method: "GET", path }],
+          ...expected.map(([event, details]) => [event, { ...details, path }]),
+        ]);
+      },
+    );
+
+    it.for([
+      { reason: "a handled error", error: new createHttpError.NotFound() },
+      { reason: "an unhandled error", error: new Error("Unexpected error") },
+    ])("clears tmp after $reason", async ({ error }) => {
+      mockHandlerFn.mockRejectedValue(error);
+
+      await invokeRoute().catch(() => undefined);
+
+      expect(clearTmp).toHaveBeenCalledOnce();
     });
   });
 });
