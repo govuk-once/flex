@@ -46,7 +46,7 @@ const handler: MiddyfiedHandler<
   .use(
     // Token authorizer events carry no headers, so there is no correlation id
     // to extract here. It is logged by the domain Lambdas instead
-    injectLambdaContext(logger, { clearState: true }),
+    injectLambdaContext(logger, { resetKeys: true }),
   )
   .handler(
     async (

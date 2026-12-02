@@ -90,7 +90,7 @@ export const AuthenticatedHeaders = TracingHeaders.extend({
 export const ApiGatewayUrlSchema = z.url({
   protocol: /^https$/,
   hostname: /^[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com$/,
-  message:
+  error:
     "Must be a valid API Gateway URL (https://{id}.execute-api.{region}.amazonaws.com)",
 });
 

@@ -9,7 +9,7 @@ export interface MiddlewareOptions {
 
 export function buildMiddleware({ logger }: MiddlewareOptions) {
   const loggingMiddleware = injectLambdaContext(logger, {
-    clearState: true,
+    resetKeys: true,
     correlationIdPath: 'headers."x-correlation-id"',
   });
 
