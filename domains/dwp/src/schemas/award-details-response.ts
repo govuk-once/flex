@@ -9,7 +9,7 @@ export const BenefitPayment = z
   })
   .describe("");
 
-export const AmeLastIssued = z
+export const AmeDetails = z
   .object({
     status: z.string().describe("Status"),
     statusCode: z.number().describe("Status code"),
@@ -24,22 +24,6 @@ export const AmeLastIssued = z
     translatedDueDate: z.string().describe("Translated due date"),
   })
   .describe("GovUK App DWP - AmeLastIssued component of AwardDetailsResponse");
-
-export const AmeUpcoming = z
-  .object({
-    status: z.string().describe("Status"),
-    statusCode: z.number().describe("Status code"),
-    statusDescription: z.string().describe("Status description"),
-    amountsPerBenefitCode: z.array(BenefitPayment),
-    issueDate: z.string().describe("Issue date"),
-    dueDate: z.string().describe("Due date"),
-    netAmount: z.number().describe("Net amount"),
-    deductionValue: z.number().describe("Deduction value"),
-    amount: z.number().describe("Amount"),
-    benefitCodes: z.array(z.number()),
-    translatedDueDate: z.string().describe("Translated due date"),
-  })
-  .describe("GovUK App DWP - AmeUpcoming component of AwardDetailsResponse");
 
 export const SasAwardAmount = z.object({
   name: z.string(),
@@ -136,7 +120,7 @@ export const AwardDetails = z.object({
       .regex(/^\d{3}$/)
       .describe("Status code"),
 
-    data: z.array(AmeLastIssued),
+    data: z.array(AmeDetails),
   }),
   ame_upcoming: z.object({
     status: z
@@ -150,7 +134,7 @@ export const AwardDetails = z.object({
       .regex(/^\d{3}$/)
       .describe("Status code"),
 
-    data: z.array(AmeUpcoming),
+    data: z.array(AmeDetails),
   }),
   sas_award_details: z.object({
     status: z
