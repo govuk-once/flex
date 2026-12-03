@@ -50,6 +50,11 @@
 
 /platform/domains/ @govuk-once/govuk-once-flex-platform-developers
 
+# Owners for personalisation domain
+
+/domains/ @govuk-once/govuk-once-flex-developers
+/domains/personalisation @govuk-once/govuk-app-backend-developers
+
 # Platform shared code and smoke tests
 
 /platform/shared/ @govuk-once/govuk-once-flex-platform-developers
