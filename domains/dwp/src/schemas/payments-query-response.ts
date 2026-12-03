@@ -12,11 +12,20 @@ export const Payment = z
       .regex(/^[a-zA-Z' ]*$/)
       .describe("Full name of the benefit"),
 
-    deductionAmount: z.string().regex(/^\d*$/).describe(""),
+    deductionAmount: z
+      .string()
+      .regex(/^[0-9]*$/)
+      .describe(""),
 
-    amount: z.string().regex(/^\d*$/).describe(""),
+    amount: z
+      .string()
+      .regex(/^[0-9]*$/)
+      .describe(""),
 
-    awardAmount: z.string().regex(/^\d*$/).describe(""),
+    awardAmount: z
+      .string()
+      .regex(/^[0-9]*$/)
+      .describe(""),
 
     status: z
       .string()
@@ -41,7 +50,7 @@ export const PaymentsQueryResponseSchema = z
       statusCode: z
         .string()
         .min(3)
-        .regex(/^\d{3}$/)
+        .regex(/^[0-9]{3}$/)
         .describe("Status code"),
 
       status: z.string().optional().describe("Status text"),

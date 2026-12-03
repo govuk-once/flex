@@ -7,9 +7,9 @@ export const BenefitPayment = z
     amount: z.number().describe("Amount"),
     benefitCode: z.number().describe("Benefit code"),
   })
-  .describe("GovUK App DWP - an individual payment instance");
+  .describe("");
 
-export const AmeDetails = z
+export const AmeLastIssued = z
   .object({
     status: z.string().describe("Status"),
     statusCode: z.number().describe("Status code"),
@@ -25,97 +25,98 @@ export const AmeDetails = z
   })
   .describe("GovUK App DWP - AmeLastIssued component of AwardDetailsResponse");
 
-export const SasAwardAmount = z
+export const AmeUpcoming = z
   .object({
-    name: z.string(),
-    amount: z.number(),
-    rate: z.string(),
-    startDate: z.string(),
-    endDate: z.string().optional(),
+    status: z.string().describe("Status"),
+    statusCode: z.number().describe("Status code"),
+    statusDescription: z.string().describe("Status description"),
+    amountsPerBenefitCode: z.array(BenefitPayment),
+    issueDate: z.string().describe("Issue date"),
+    dueDate: z.string().describe("Due date"),
+    netAmount: z.number().describe("Net amount"),
+    deductionValue: z.number().describe("Deduction value"),
+    amount: z.number().describe("Amount"),
+    benefitCodes: z.array(z.number()),
+    translatedDueDate: z.string().describe("Translated due date"),
   })
-  .describe("GovUK App DWP - a Sas award amount");
+  .describe("GovUK App DWP - AmeUpcoming component of AwardDetailsResponse");
 
-export const SasAwardDetails = z
-  .object({
-    award_name: z.string(),
-    award_start_date: z.string(),
-    payment_frequency: z.number().optional(),
-    award_amount_breakdown: z.array(SasAwardAmount),
-    deduction_amount_breakdown: z.object().optional(),
-    award_end_date: z.string().optional(),
-    award_type: z.string().optional(),
-    award_amount: z.number().optional(),
-    deduction_amount: z.number().optional(),
-  })
-  .describe("GovUK App DWP - details of a Sas award");
+export const SasAwardAmount = z.object({
+  name: z.string(),
+  amount: z.number(),
+  rate: z.string(),
+  startDate: z.string(),
+  endDate: z.string().optional(),
+});
+
+export const SasAwardDetails = z.object({
+  award_name: z.string(),
+  award_start_date: z.string(),
+  payment_frequency: z.number().optional(),
+  award_amount_breakdown: z.array(SasAwardAmount),
+  deduction_amount_breakdown: z.object().optional(),
+  award_end_date: z.string().optional(),
+  award_type: z.string().optional(),
+  award_amount: z.number().optional(),
+  deduction_amount: z.number().optional(),
+});
 
 export const SasAwards = z
   .object({
     AA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      data: SasAwardDetails,
     }),
     DLA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      data: SasAwardDetails,
     }),
     ESA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     PIP: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      data: SasAwardDetails,
     }),
     SP: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     IS: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     JSA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     PC: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     IB: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     SDA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
     CA: z.object({
       statusCode: z.number(),
       status: z.string(),
-      data: z.optional(SasAwardDetails),
-      message: z.string().optional(),
+      message: z.string(),
     }),
   })
   .describe(
@@ -132,10 +133,10 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^\d{3}$/)
+      .regex(/^[0-9]{3}$/)
       .describe("Status code"),
 
-    data: z.array(AmeDetails),
+    data: z.array(AmeLastIssued),
   }),
   ame_upcoming: z.object({
     status: z
@@ -146,10 +147,10 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^\d{3}$/)
+      .regex(/^[0-9]{3}$/)
       .describe("Status code"),
 
-    data: z.array(AmeDetails),
+    data: z.array(AmeUpcoming),
   }),
   sas_award_details: z.object({
     status: z
@@ -160,7 +161,7 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^\d{3}$/)
+      .regex(/^[0-9]{3}$/)
       .describe("Status code"),
 
     data: z.array(SasAwards),
@@ -173,7 +174,7 @@ export const AwardDetailsResponseSchema = z
       statusCode: z
         .string()
         .min(3)
-        .regex(/^\d{3}$/)
+        .regex(/^[0-9]{3}$/)
         .describe("Status code"),
 
       status: z

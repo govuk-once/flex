@@ -19,6 +19,11 @@ export const { config, route, routeContext } = domain({
     function: { timeoutSeconds: 30 },
   },
   resources: {
+    flexPrivateGatewayUrl: {
+      type: "ssm",
+      path: "/flex/apigw/private/gateway-url",
+      scope: "stage",
+    },
     encryptionKeyArn: { type: "kms", path: "/flex-secret/encryption-key" },
   },
   integrations: {},
@@ -29,7 +34,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "award-aggregator",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: AwardAggregatorResponseSchema,
           },
         },
@@ -39,7 +44,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "award-details",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: AwardDetailsResponseSchema,
           },
         },
@@ -49,7 +54,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "payments-query",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: PaymentsQueryResponseSchema,
           },
         },
