@@ -43,7 +43,7 @@ export const AwardAggregatorResponseSchema = z
       statusCode: z
         .string()
         .min(3)
-        .regex(/^\d{3}$/)
+        .regex(/^[0-9]{3}$/)
         .describe("Status code"),
 
       status: z

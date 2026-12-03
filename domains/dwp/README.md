@@ -22,45 +22,15 @@ Alternatively, run `pnpm <command>` from within `domains/dwp/`.
 
 ### Handlers
 
-| Name                                                                         | Access | Description                    | Code                                                                      |
-| ---------------------------------------------------------------------------- | ------ | ------------------------------ | ------------------------------------------------------------------------- |
-| [`GET /v1/payment-data-aggregator/award-aggregator`](#get-v1awardAggregator) | Public | Retrieve aggregated award data | [View](./src/handlers/v1/payment-data-aggregator/award-aggregator/get.ts) |
-| [`GET /v1/payment-data-aggregator/award-details`](#get-v1awardDetails)       | Public | Retrieve detailed award data   | [View](./src/handlers/v1/payment-data-aggregator/award-details/get.ts)    |
-| [`GET /v1/payment-data-aggregator/payments-query`](#get-v1paymentsQuery)     | Public | Retrieve payments history      | [View](./src/handlers/v1/payment-data-aggregator/payments-query/get.ts)   |
+| Name                       | Access | Description                | Code                                |
+| -------------------------- | ------ | -------------------------- | ----------------------------------- |
+| [`GET /hello`](#get-hello) | Public | No VPC, fastest cold start | [View](./src/handlers/hello/get.ts) |
 
 ---
 
-## GET `/v1/payment-data-aggregator/award-aggregator`
+## GET `/hello`
 
-Retrieve aggregated award data.
-
-### Response
-
-```json
-{
-  "message": "Hello world!"
-}
-```
-
----
-
-## GET `/v1/payment-data-aggregator/award-aggregator`
-
-Retrieve detailed award data.
-
-### Response
-
-```json
-{
-  "message": "Hello world!"
-}
-```
-
----
-
-## GET `/v1/payment-data-aggregator/payments-query`
-
-Retrieve payments history.
+Returns a message from a public Lambda (no VPC attachment).
 
 ### Response
 
