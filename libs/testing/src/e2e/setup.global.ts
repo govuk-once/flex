@@ -74,6 +74,8 @@ export default async function setup({
     getE2eBypassToken(stage),
   ]);
 
+  const unknownUserJwtToken = await getUnknownUserToken(stage);
+
   provide(
     "e2eEnv",
     e2eEnvSchema.parse({
@@ -83,6 +85,7 @@ export default async function setup({
       JWT: {
         VALID: validJwtToken,
         INVALID: invalidJwt,
+        UNKNOWN_USER: unknownUserJwtToken,
       },
       E2E_BYPASS_TOKEN: e2eBypassToken,
     }),
@@ -94,4 +97,17 @@ export async function getJwtClient(stage: string): Promise<BaseTokenGenerator> {
     return await getTokenGenerator(stage);
   }
   return await getStubTokenGenerator();
+}
+
+/**
+ * Mints a token for a random subject that has never been registered in UDP.
+ * Only possible with the stub generator: staging/production use a real
+ * One Login user, so there is no way to sign in as an unknown one.
+ */
+async function getUnknownUserToken(stage: string): Promise<string | undefined> {
+  if (stage === "staging" || stage === "production") {
+    return undefined;
+  }
+  const generator = await getStubTokenGenerator();
+  return generator.getToken(crypto.randomUUID());
 }

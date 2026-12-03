@@ -908,6 +908,68 @@ describe("UDP Service Gateway", () => {
     });
   });
 
+  describe("GET /v1/personalisation/activity/pages", () => {
+    it.beforeEach(({ http }) => {
+      stubConsumerConfig(http);
+    });
+
+    it("returns the visited pages for the requesting user", async ({
+      http,
+      platform,
+    }) => {
+      const [mockPage] = mockPages;
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .get("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+        })
+        .reply(200, {
+          data: mockPage,
+          last_updated: "2026-12-01T11:11:28.952Z",
+        });
+
+      const result = await handler(
+        platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(200, { body: [mockPage] }),
+      );
+    });
+
+    it("returns 404 when UDP does not know the user", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .get("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+        })
+        .reply(404, { key: "value" });
+
+      const result = await handler(
+        platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(404, {
+          body: { message: "Not Found", error: { key: "value" } },
+        }),
+      );
+    });
+  });
+
   describe("POST /v1/personalisation/activity/pages", () => {
     useFixedDate();
 

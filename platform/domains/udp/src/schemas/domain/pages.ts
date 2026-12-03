@@ -1,10 +1,7 @@
 import { z } from "zod";
 
-export const visitedPageSchema = z.object({
-  id: z.string().min(1),
-  title: z.string(),
-  date: z.int(),
-  url: z.url(),
-});
+import { visitedPageSchema } from "../common";
 
-export const inboundAddVisitedPageRequestSchema = visitedPageSchema;
+export const domainVisitedPagesSchema = z.array(visitedPageSchema);
+
+export { visitedPageSchema as inboundAddVisitedPageRequestSchema } from "../common";

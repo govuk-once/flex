@@ -8,6 +8,7 @@ import {
   UpsertGroupsResponseSchema,
 } from "./schemas/remote/groups";
 import { notificationsResponseSchema } from "./schemas/remote/notifications";
+import { VisitedPagesResponseSchema } from "./schemas/remote/pages";
 import { SearchesResponseSchema } from "./schemas/remote/searches";
 import {
   topicsResponseSchema,
@@ -225,6 +226,19 @@ export const handler = createHandler({
       });
 
       return mapApiResult(result, ({ data }) => data);
+    },
+    "GET /v1/personalisation/activity/pages": async ({
+      clients: { api },
+      resources: { consumerConfig },
+      headers: { requestingServiceUserId },
+    }) => {
+      return api.get("/v1/personalisation/activity/pages", {
+        schema: VisitedPagesResponseSchema,
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
+      });
     },
     "POST /v1/personalisation/activity/pages": ({
       clients: { api },

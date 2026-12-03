@@ -9,6 +9,44 @@ describe.runIf(isDomainDeployed(config))(
     describe("/personalisation/v1/activity/pages", () => {
       const endpoint = "/personalisation/v1/activity/pages";
 
+      describe.runIf(isRouteDeployed(config, "GET /v1/activity/pages"))(
+        "GET",
+        () => {
+          it("returns 200 with a list of visited pages", async ({
+            cloudfront,
+            udpUser: _,
+            authHeader,
+          }) => {
+            const result = await cloudfront.client.get(endpoint, {
+              headers: authHeader,
+            });
+
+            expect(result.status).toBe(200);
+            expect(Array.isArray(result.body)).toBe(true);
+          });
+
+          it("returns 404 when the user does not exist in UDP", async ({
+            cloudfront,
+            unknownUserAuthHeader,
+          }) => {
+            const result = await cloudfront.client.get(endpoint, {
+              headers: unknownUserAuthHeader,
+            });
+
+            expect(result.status).toBe(404);
+            expect(JSON.stringify(result.body)).toContain("User not found");
+          });
+
+          it("returns 401 when no auth header is provided", async ({
+            cloudfront,
+          }) => {
+            const result = await cloudfront.client.get(endpoint);
+
+            expect(result.status).toBe(401);
+          });
+        },
+      );
+
       describe.runIf(isRouteDeployed(config, "POST /v1/activity/pages"))(
         "POST",
         () => {
