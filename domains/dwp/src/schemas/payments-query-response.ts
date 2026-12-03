@@ -14,17 +14,17 @@ export const Payment = z
 
     deductionAmount: z
       .string()
-      .regex(/^[0-9]*$/)
+      .regex(/^\d*$/)
       .describe(""),
 
     amount: z
       .string()
-      .regex(/^[0-9]*$/)
+      .regex(/^\d*$/)
       .describe(""),
 
     awardAmount: z
       .string()
-      .regex(/^[0-9]*$/)
+      .regex(/^\d*$/)
       .describe(""),
 
     status: z
@@ -50,7 +50,7 @@ export const PaymentsQueryResponseSchema = z
       statusCode: z
         .string()
         .min(3)
-        .regex(/^[0-9]{3}$/)
+        .regex(/^\d{3}$/)
         .describe("Status code"),
 
       status: z.string().optional().describe("Status text"),
