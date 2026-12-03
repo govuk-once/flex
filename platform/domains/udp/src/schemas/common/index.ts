@@ -31,3 +31,10 @@ export const userSearchesSchema = z.object({
 });
 
 export const domainSearchesSchema = userSearchesSchema;
+
+export const visitedPageSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  date: z.int(),
+  url: z.url(),
+});

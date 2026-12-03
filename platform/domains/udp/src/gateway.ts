@@ -234,11 +234,10 @@ export const handler = createHandler({
     }) => {
       return api.get("/v1/personalisation/activity/pages", {
         schema: VisitedPagesResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
     },
     "POST /v1/personalisation/activity/pages": ({

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { visitedPageSchema } from "../domain/pages";
+import { visitedPageSchema } from "../common";
 
 export const VisitedPagesResponseSchema = z
   .object({ data: visitedPageSchema, last_updated: z.iso.datetime() })
