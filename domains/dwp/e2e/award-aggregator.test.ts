@@ -4,7 +4,7 @@ import { it } from "@flex/testing/e2e";
 import { describe, expect } from "vitest";
 
 describe.runIf(isDomainDeployed(config))(
-  "Personalisation domain: searches",
+  "DWP domain: payments",
   () => {
     describe.runIf(isRouteDeployed(config, "GET /v1/payment-data-aggregator/award-aggregator"))(
       "GET",
