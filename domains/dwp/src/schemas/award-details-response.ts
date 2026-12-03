@@ -133,7 +133,7 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^[0-9]{3}$/)
+      .regex(/^\d{3}$/)
       .describe("Status code"),
 
     data: z.array(AmeLastIssued),
@@ -147,7 +147,7 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^[0-9]{3}$/)
+      .regex(/^\d{3}$/)
       .describe("Status code"),
 
     data: z.array(AmeUpcoming),
@@ -161,7 +161,7 @@ export const AwardDetails = z.object({
     statusCode: z
       .string()
       .min(3)
-      .regex(/^[0-9]{3}$/)
+      .regex(/^\d{3}$/)
       .describe("Status code"),
 
     data: z.array(SasAwards),
@@ -174,7 +174,7 @@ export const AwardDetailsResponseSchema = z
       statusCode: z
         .string()
         .min(3)
-        .regex(/^[0-9]{3}$/)
+        .regex(/^\d{3}$/)
         .describe("Status code"),
 
       status: z
