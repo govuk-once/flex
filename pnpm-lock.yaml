@@ -334,15 +334,9 @@ importers:
       '@flex/config':
         specifier: workspace:*
         version: link:../../libs/config
-      '@flex/dvla-service-gateway':
-        specifier: workspace:*
-        version: link:../../platform/domains/dvla
       '@flex/testing':
         specifier: workspace:*
         version: link:../../libs/testing
-      '@flex/udp-domain':
-        specifier: workspace:*
-        version: link:../udp
       '@types/http-errors':
         specifier: 2.0.5
         version: 2.0.5
