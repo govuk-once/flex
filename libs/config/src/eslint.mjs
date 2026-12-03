@@ -90,6 +90,7 @@ export const config = [
       "sonarjs/no-misleading-array-reverse": "warn",
       "sonarjs/no-nested-template-literals": "warn",
       "sonarjs/no-skipped-tests": "warn",
+      "sonarjs/super-linear-regex": "error",
       "unicorn/no-useless-promise-resolve-reject": "warn",
       "unicorn/prefer-default-parameters": "warn",
       "unicorn/prefer-export-from": "warn",

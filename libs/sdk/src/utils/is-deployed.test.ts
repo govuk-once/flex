@@ -14,6 +14,13 @@ const mockDomain = {
         GET: { public: { name: "stage", environments: ["development"] } },
       },
       "/all": { GET: { public: { name: "all" } } },
+      "/gateways": {
+        GET: {
+          public: { name: "gateways-public", environments: [] },
+          private: { name: "gateways-private", environments: ["staging"] },
+        },
+      },
+      "/private-only": { GET: { private: { name: "private-only" } } },
     },
   },
 } satisfies IacDomainConfig;
@@ -100,6 +107,43 @@ describe("isRouteDeployed", () => {
     (stage, { env }) => {
       env.set({ STAGE: stage });
       expect(isRouteDeployed(mockDomain, "GET /v1/none")).toBe(false);
+    },
+  );
+
+  it.for([
+    { routeKey: "GET /v1/gateways", expected: false },
+    { routeKey: "GET /v1/gateways [private]", expected: true },
+  ] as const)(
+    "returns $expected for $routeKey using that gateway's route config",
+    ({ routeKey, expected }, { env }) => {
+      env.set({ STAGE: "staging" });
+      expect(isRouteDeployed(mockDomain, routeKey)).toBe(expected);
+    },
+  );
+
+  it.for([...ephemeralStages, ...persistentStages])(
+    'returns false for "%s" when the route is not in the domain config',
+    (stage, { env }) => {
+      env.set({ STAGE: stage });
+      expect(isRouteDeployed(mockDomain, "POST /v1/all" as "GET /v1/all")).toBe(
+        false,
+      );
+    },
+  );
+
+  it.for(ephemeralStages)(
+    'returns false for "%s" when only the private gateway has the route',
+    (stage, { env }) => {
+      env.set({ STAGE: stage });
+      expect(
+        isRouteDeployed(mockDomain, "GET /v1/private-only [private]"),
+      ).toBe(true);
+      expect(
+        isRouteDeployed(
+          mockDomain,
+          "GET /v1/private-only" as "GET /v1/private-only [private]",
+        ),
+      ).toBe(false);
     },
   );
 });

@@ -152,97 +152,7 @@ export function createRouteHandler<const Config extends DomainConfig>(
           return response;
         });
       } catch (error) {
-        const emitDomainError = (status: number) => {
-          emitTelemetry(TelemetryEvent.domain_error_returned, {
-            status,
-            path: event.path,
-          });
-        };
-
-        if (error instanceof HeaderValidationError) {
-          const { headers, message, statusCode } = error;
-
-          logger.warn("Missing required headers", { headers });
-          emitTelemetry(TelemetryEvent.request_validation_failed, {
-            part: "headers",
-            path: event.path,
-          });
-          emitDomainError(statusCode);
-
-          return errorResult(
-            statusCode,
-            buildErrorResponse(
-              "validation_error",
-              message,
-              headersToErrorDetails(headers),
-            ),
-          );
-        }
-
-        if (error instanceof RequestBodyParseError) {
-          const { message, statusCode } = error;
-
-          logger.warn("Invalid request body", { message });
-          emitTelemetry(TelemetryEvent.request_validation_failed, {
-            part: "body",
-            path: event.path,
-          });
-          emitDomainError(statusCode);
-
-          return errorResult(
-            statusCode,
-            buildErrorResponse("validation_error", message),
-          );
-        }
-
-        if (error instanceof QueryParametersParseError) {
-          const { message, statusCode, errors } = error;
-
-          logger.warn("Invalid query parameters", { errors });
-          emitTelemetry(TelemetryEvent.request_validation_failed, {
-            part: "query",
-            path: event.path,
-          });
-          emitDomainError(statusCode);
-
-          return errorResult(
-            statusCode,
-            buildErrorResponse("validation_error", message, errors),
-          );
-        }
-
-        if (error instanceof AuthorizationError) {
-          const { message, statusCode } = error;
-
-          logger.error("Authorization failed", { detail: message });
-          emitDomainError(statusCode);
-
-          return errorResult(
-            statusCode,
-            buildErrorResponse("auth_error", message),
-          );
-        }
-
-        if (createHttpError.isHttpError(error)) {
-          const { expose, message, statusCode } = error;
-          const level = statusCode >= 500 ? "error" : "warn";
-
-          logger[level](message, { statusCode });
-          emitDomainError(statusCode);
-
-          return errorResult(
-            statusCode,
-            toErrorResponseBody(statusCode, expose ? { message } : undefined),
-          );
-        }
-
-        emitTelemetry(TelemetryEvent.error_thrown, {
-          path: event.path,
-          ...(error instanceof Error && { reason: error.message }),
-        });
-        emitDomainError(500);
-
-        throw error;
+        return handleRouteError(error, event);
       } finally {
         clearTmp();
       }
@@ -250,6 +160,97 @@ export function createRouteHandler<const Config extends DomainConfig>(
 
     return middyHandler.handler(coreHandler);
   };
+}
+
+function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
+  const emitDomainError = (status: number) => {
+    emitTelemetry(TelemetryEvent.domain_error_returned, {
+      status,
+      path: event.path,
+    });
+  };
+
+  if (error instanceof HeaderValidationError) {
+    const { headers, message, statusCode } = error;
+
+    logger.warn("Missing required headers", { headers });
+    emitTelemetry(TelemetryEvent.request_validation_failed, {
+      part: "headers",
+      path: event.path,
+    });
+    emitDomainError(statusCode);
+
+    return errorResult(
+      statusCode,
+      buildErrorResponse(
+        "validation_error",
+        message,
+        headersToErrorDetails(headers),
+      ),
+    );
+  }
+
+  if (error instanceof RequestBodyParseError) {
+    const { message, statusCode } = error;
+
+    logger.warn("Invalid request body", { message });
+    emitTelemetry(TelemetryEvent.request_validation_failed, {
+      part: "body",
+      path: event.path,
+    });
+    emitDomainError(statusCode);
+
+    return errorResult(
+      statusCode,
+      buildErrorResponse("validation_error", message),
+    );
+  }
+
+  if (error instanceof QueryParametersParseError) {
+    const { message, statusCode, errors } = error;
+
+    logger.warn("Invalid query parameters", { errors });
+    emitTelemetry(TelemetryEvent.request_validation_failed, {
+      part: "query",
+      path: event.path,
+    });
+    emitDomainError(statusCode);
+
+    return errorResult(
+      statusCode,
+      buildErrorResponse("validation_error", message, errors),
+    );
+  }
+
+  if (error instanceof AuthorizationError) {
+    const { message, statusCode } = error;
+
+    logger.error("Authorization failed", { detail: message });
+    emitDomainError(statusCode);
+
+    return errorResult(statusCode, buildErrorResponse("auth_error", message));
+  }
+
+  if (createHttpError.isHttpError(error)) {
+    const { expose, message, statusCode } = error;
+    const level = statusCode >= 500 ? "error" : "warn";
+
+    logger[level](message, { statusCode });
+    emitDomainError(statusCode);
+
+    return errorResult(
+      statusCode,
+      toErrorResponseBody(statusCode, expose ? { message } : undefined),
+    );
+  }
+
+  emitTelemetry(TelemetryEvent.error_thrown, {
+    path: event.path,
+    ...(error instanceof Error && { reason: error.message }),
+  });
+  emitDomainError(500);
+
+  throw error;
 }
 
 export function createRouteContext<const Config extends DomainConfig>(

@@ -37,7 +37,8 @@ export const it = extendIt().extend<UdpFixtures>({
     await use(clean);
 
     for (const service of trackedServices) {
-      await cloudfront.client.delete(`/udp/v1/identity/${service}`, {
+      // prettier-ignore
+      await cloudfront.client.delete(`/udp/v1/identity/${service}`, { // NOSONAR S9382 teardown kept sequential, usually one service
         headers: authHeader,
       });
     }
@@ -65,7 +66,8 @@ export const it = extendIt().extend<UdpFixtures>({
     await use(link);
 
     for (const service of trackedServices) {
-      await cloudfront.client.delete(`/udp/v1/identity/${service}`, {
+      // prettier-ignore
+      await cloudfront.client.delete(`/udp/v1/identity/${service}`, { // NOSONAR S9382 teardown kept sequential, usually one service
         headers: authHeader,
       });
     }
