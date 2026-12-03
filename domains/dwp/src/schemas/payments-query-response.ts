@@ -12,20 +12,11 @@ export const Payment = z
       .regex(/^[a-zA-Z' ]*$/)
       .describe("Full name of the benefit"),
 
-    deductionAmount: z
-      .string()
-      .regex(/^\d*$/)
-      .describe(""),
+    deductionAmount: z.string().regex(/^\d*$/).describe(""),
 
-    amount: z
-      .string()
-      .regex(/^\d*$/)
-      .describe(""),
+    amount: z.string().regex(/^\d*$/).describe(""),
 
-    awardAmount: z
-      .string()
-      .regex(/^\d*$/)
-      .describe(""),
+    awardAmount: z.string().regex(/^\d*$/).describe(""),
 
     status: z
       .string()
