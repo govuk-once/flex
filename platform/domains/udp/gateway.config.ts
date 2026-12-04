@@ -14,6 +14,7 @@ import {
 import {
   domainVisitedPagesSchema,
   inboundAddVisitedPageRequestSchema,
+  inboundDeleteVisitedPagesQuerySchema,
 } from "./src/schemas/domain/pages";
 import { domainSearchesSchema } from "./src/schemas/domain/searches";
 import {
@@ -184,6 +185,16 @@ export const { config, createHandler } = defineGateway({
         },
       },
       body: inboundAddVisitedPageRequestSchema,
+    },
+    "DELETE /v1/personalisation/activity/pages": {
+      name: "deleteVisitedPages",
+      headers: {
+        requestingServiceUserId: {
+          name: "requesting-service-user-id",
+          required: true,
+        },
+      },
+      query: inboundDeleteVisitedPagesQuerySchema,
     },
   },
 });

@@ -1055,4 +1055,74 @@ describe("UDP Service Gateway", () => {
       expect(result).toMatchObject({ statusCode: 400 });
     });
   });
+
+  describe("DELETE /v1/personalisation/activity/pages", () => {
+    const path = "/v1/personalisation/activity/pages";
+    const headers = {
+      "requesting-service-user-id": mockRequestingServiceUserId,
+    };
+
+    it.beforeEach(({ http }) => {
+      stubConsumerConfig(http);
+    });
+
+    it("deletes the given pages for the requesting user", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .delete(path, {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+          query: { ids: "abcd1234,dcba4321" },
+        })
+        .reply(204);
+
+      const result = await handler(
+        platform.gatewayEvent.delete(path, {
+          headers,
+          query: { ids: "abcd1234,dcba4321" },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 204 });
+    });
+
+    it("deletes all pages when all=true", async ({ http, platform }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .delete(path, {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+          query: { all: "true" },
+        })
+        .reply(204);
+
+      const result = await handler(
+        platform.gatewayEvent.delete(path, {
+          headers,
+          query: { all: "true" },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 204 });
+    });
+  });
+
+  describe("DELETE /v1/personalisation/activity/pages validation", () => {
+    it("returns 400 when all is not a boolean", async ({ platform }) => {
+      const result = await handler(
+        platform.gatewayEvent.delete("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          query: { all: "maybe" },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 400 });
+    });
+  });
 });

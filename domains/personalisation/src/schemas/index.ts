@@ -11,7 +11,11 @@ export {
   TierSchema,
 } from "./local-authority";
 export type { GetVisitedPagesResponse, VisitedPage } from "./pages";
-export { GetVisitedPagesResponseSchema, VisitedPageSchema } from "./pages";
+export {
+  DeleteVisitedPagesQuerySchema,
+  GetVisitedPagesResponseSchema,
+  VisitedPageSchema,
+} from "./pages";
 export type { SearchTerm, UserSearches } from "./search";
 export {
   SearchTermSchema,

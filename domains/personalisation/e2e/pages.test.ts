@@ -108,6 +108,122 @@ describe.runIf(isDomainDeployed(config))(
           });
         },
       );
+
+      describe.runIf(isRouteDeployed(config, "DELETE /v1/activity/pages"))(
+        "DELETE",
+        () => {
+          const newPage = () => ({
+            id: `e2e-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`,
+            title: "E2E page",
+            date: Math.floor(Date.now() / 1000),
+            url: "https://www.gov.uk/e2e",
+          });
+
+          // UDP answers 404 "User not found" once the last page is deleted.
+          const listIds = async (
+            get: () => Promise<{
+              status: number;
+              body?: Array<{ id: string }>;
+            }>,
+          ) => {
+            const { status, body } = await get();
+
+            expect([200, 404]).toContain(status);
+
+            return status === 200 ? (body ?? []).map(({ id }) => id) : [];
+          };
+
+          it("deletes the given pages and returns 204", async ({
+            cloudfront,
+            udpUser: _,
+            authHeader,
+          }) => {
+            const page = newPage();
+
+            await cloudfront.client.post(endpoint, {
+              headers: authHeader,
+              body: page,
+            });
+
+            const result = await cloudfront.client.delete(
+              `${endpoint}?ids=${page.id}`,
+              { headers: authHeader },
+            );
+
+            expect(result.status).toBe(204);
+            expect(
+              await listIds(() =>
+                cloudfront.client.get(endpoint, { headers: authHeader }),
+              ),
+            ).not.toContain(page.id);
+          });
+
+          it("deletes all pages with ?all=true and returns 204", async ({
+            cloudfront,
+            udpUser: _,
+            authHeader,
+          }) => {
+            await cloudfront.client.post(endpoint, {
+              headers: authHeader,
+              body: newPage(),
+            });
+
+            const result = await cloudfront.client.delete(
+              `${endpoint}?all=true`,
+              { headers: authHeader },
+            );
+
+            expect(result.status).toBe(204);
+            expect(
+              await listIds(() =>
+                cloudfront.client.get(endpoint, { headers: authHeader }),
+              ),
+            ).toHaveLength(0);
+          });
+
+          it("returns 204 when there are no pages to delete", async ({
+            cloudfront,
+            udpUser: _,
+            authHeader,
+          }) => {
+            await cloudfront.client.delete(`${endpoint}?all=true`, {
+              headers: authHeader,
+            });
+
+            const result = await cloudfront.client.delete(
+              `${endpoint}?all=true`,
+              { headers: authHeader },
+            );
+
+            expect(result.status).toBe(204);
+          });
+
+          it.for([
+            { path: endpoint, reason: "no ids or all flag" },
+            { path: `${endpoint}?ids=`, reason: "an empty ids list" },
+            { path: `${endpoint}?all=maybe`, reason: "an invalid all flag" },
+          ])(
+            "returns 400 with $reason",
+            async ({ path }, { cloudfront, authHeader }) => {
+              const result = await cloudfront.client.delete(path, {
+                headers: authHeader,
+              });
+
+              expect(result.status).toBe(400);
+            },
+          );
+
+          it("returns 401 when no auth header is provided", async ({
+            cloudfront,
+          }) => {
+            const result = await cloudfront.client.delete(
+              `${endpoint}?all=true`,
+            );
+
+            expect(result.status).toBe(401);
+          });
+        },
+      );
     });
   },
 );
