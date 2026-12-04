@@ -253,5 +253,22 @@ export const handler = createHandler({
         body: { data: body },
       });
     },
+    "DELETE /v1/personalisation/activity/pages": ({
+      clients: { api },
+      resources: { consumerConfig },
+      queryParams: { ids, all },
+      headers: { requestingServiceUserId },
+    }) => {
+      return api.delete("/v1/personalisation/activity/pages", {
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
+        query: {
+          ...(ids !== undefined && { ids }),
+          ...(all !== undefined && { all }),
+        },
+      });
+    },
   },
 });

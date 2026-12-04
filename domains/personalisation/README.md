@@ -44,6 +44,7 @@ Data recorded from what a user does.
 | [`DELETE /v1/activity/searches`](#delete-v1activitysearches)           | Public | Delete all searches from the user's collection       | [View](./src/handlers/v1/activity/searches/delete.ts)        |
 | [`DELETE /v1/activity/searches/:term`](#delete-v1activitysearchesterm) | Public | Delete a specified search from the user's collection | [View](./src/handlers/v1/activity/searches/[term]/delete.ts) |
 | [`POST /v1/activity/pages`](#post-v1activitypages)                     | Public | Record a page the user has visited                   | [View](./src/handlers/v1/activity/pages/post.ts)             |
+| `DELETE /v1/activity/pages`                                            | Public | Delete visited pages by `?ids=a,b` or `?all=true`    | [View](./src/handlers/v1/activity/pages/delete.ts)           |
 
 ---
 
