@@ -54,7 +54,6 @@ export function buildHandler<
     try {
       const inboundPath = stripPathPrefix(event.path, gatewayPathPrefix);
 
-      // TODO: Could fire this after the route NotFound check to include the route.key?
       emitTelemetry(TelemetryEvent.service_gateway_request_received, {
         method: event.httpMethod,
         path: inboundPath,
