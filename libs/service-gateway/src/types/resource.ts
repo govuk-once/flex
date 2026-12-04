@@ -24,7 +24,7 @@ export interface SecretResource extends ResourceCommon {
 
 export interface SsmResource extends ResourceCommon {
   type: "ssm";
-  env?: string; // TODO
+  env?: string;
   config?: z.ZodType;
 }
 
