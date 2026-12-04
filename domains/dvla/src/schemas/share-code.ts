@@ -4,8 +4,6 @@ import type {
 } from "@flex/dvla-service-gateway";
 import type { z } from "zod";
 
-// TODO: Improve types
-
 export {
   SingleShareCodeResponseSchema as ShareCodeResponseSchema,
   SingleShareCodeResponseSchemaWithoutIdSchema as ShareCodeWithoutIdSchema,

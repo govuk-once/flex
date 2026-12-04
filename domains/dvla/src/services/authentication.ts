@@ -49,9 +49,6 @@ export async function getLinkingId(
   return result.data.serviceId;
 }
 
-/**
- * TODO: use `getLinkingId` instead
- */
 export async function getUserLinkingId(
   ctx: CommonDvlaContext,
 ): Promise<string> {

@@ -1,8 +1,6 @@
 import type { vehicleEnquiryResponseSchema } from "@flex/dvla-service-gateway";
 import type { z } from "zod";
 
-// TODO: Improve types
-
 export {
   customerVehicleDetailsSchema as CustomerVehicleSchema,
   customerVehiclesResponseSchema as CustomerVehiclesSchema,
