@@ -20,8 +20,6 @@ export type ServiceIdentityLinkRequest = z.output<
   typeof ServiceIdentityLinkRequestSchema
 >;
 
-// TODO: Improve types
-
 export const GetServiceIdentityLinkResponseSchema = ServiceIdentityLinkSchema;
 export type GetServiceIdentityLinkResponse = z.output<
   typeof GetServiceIdentityLinkResponseSchema
