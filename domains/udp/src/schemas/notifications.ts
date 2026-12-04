@@ -13,8 +13,6 @@ export const NotificationSchema = z.object({
 });
 export type Notification = z.output<typeof NotificationSchema>;
 
-// TODO: Improve types
-
 export const NotificationPreferencesConsentStatus = ConsentStatusSchema;
 
 export const CreateNotificationPreferencesRequestSchema = NotificationSchema;

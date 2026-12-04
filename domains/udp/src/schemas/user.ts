@@ -12,8 +12,6 @@ export const UserProfileSchema = z.object({
 });
 export type UserProfile = z.output<typeof UserProfileSchema>;
 
-// TODO: Improve types
-
 export const CreateUserRequestSchema = UserProfileSchema;
 export type CreateUserRequest = z.output<typeof CreateUserRequestSchema>;
 
