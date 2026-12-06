@@ -54,7 +54,7 @@ const DomainConfigCommonSchema = z.object({
 });
 
 export const DomainResourceSchema = z.object({
-  type: z.enum(["secret", "ssm", "ssm:runtime", "kms"]),
+  type: z.enum(["secret", "ssm", "ssm:runtime", "kms", "kms:list"]),
   path: NonEmptyString,
   scope: z.enum(["environment", "stage"]).optional(),
 });

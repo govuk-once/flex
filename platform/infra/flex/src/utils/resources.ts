@@ -1,4 +1,6 @@
 import type { DomainResource } from "@flex/sdk";
+import { Fn } from "aws-cdk-lib";
+import { PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { type IKey, Key } from "aws-cdk-lib/aws-kms";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import { type ISecret, Secret } from "aws-cdk-lib/aws-secretsmanager";
@@ -14,7 +16,8 @@ export type ImportedResource =
   | { readonly type: "secret"; readonly construct: ISecret }
   | { readonly type: "ssm"; readonly construct: IStringParameter }
   | { readonly type: "ssm:runtime"; readonly construct: IStringParameter }
-  | { readonly type: "kms"; readonly construct: IKey };
+  | { readonly type: "kms"; readonly construct: IKey }
+  | { readonly type: "kms:list"; readonly construct: IStringParameter };
 
 export type ImportedResources = ReadonlyMap<string, ImportedResource>;
 
@@ -62,6 +65,7 @@ function importResource(
       };
     case "ssm":
     case "ssm:runtime":
+    case "kms:list":
       return {
         type,
         construct: isStageScoped
@@ -123,6 +127,15 @@ export function grantRouteResources(
       case "kms":
         construct.grantDecrypt(target);
         target.addEnvironment(key, construct.keyArn);
+        break;
+      case "kms:list":
+        target.addToRolePolicy(
+          new PolicyStatement({
+            actions: ["kms:Decrypt"],
+            resources: Fn.split(",", construct.stringValue),
+          }),
+        );
+        target.addEnvironment(key, construct.stringValue);
         break;
       case "secret":
         construct.grantRead(target);
