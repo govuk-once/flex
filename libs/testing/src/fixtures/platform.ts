@@ -128,7 +128,6 @@ type PlatformGatewayEventFactory = ReturnType<
 // Gateway Result
 // ----------------------------------------------------------------------------
 
-// TODO: Review the `jsonResponse` return type and confirm if its correct or if `APIGatewayProxyResult` should be used instead
 export type PlatformGatewayResult = APIGatewayProxyStructuredResultV2;
 
 const baseGatewayResult: PlatformGatewayResult = {

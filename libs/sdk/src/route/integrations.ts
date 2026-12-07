@@ -37,7 +37,6 @@ export function parseIntegrationRoute(
   };
 }
 
-// TODO: Is this needed? Identical shapes for now but will keep it incase either shape changes
 export function toIntegrationResult<T>(
   result: ApiResult<T>,
 ): IntegrationResult<T> {
