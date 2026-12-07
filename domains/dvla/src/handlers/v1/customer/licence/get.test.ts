@@ -12,51 +12,113 @@ import { handler } from "./get";
 describe("GET /v1/customer/licence", () => {
   const endpoint = "/customer/licence";
 
-  it("returns 200 with the customer driving licence details", async ({
-    http,
-    sdk,
-  }) => {
-    const mockLicenceResponse = {
-      customerDrivingLicence: {
-        licenceType: "Full",
-        drivingLicenceNumber: "SMITH999999AB9YZ",
-        driverTitle: "Mr",
-        driverFirstNames: "JOHN",
-        driverLastName: "SMITH",
-        licenceStatus: "Valid",
-        entitlements: [
-          {
-            categoryCode: "B",
-            categoryType: "Full",
-            categoryStatus: "Valid",
-          },
-        ],
+  const baseLicence = {
+    licenceType: "Full",
+    drivingLicenceNumber: "SMITH999999AB9YZ",
+    driverTitle: "Mr",
+    driverFirstNames: "JOHN",
+    driverLastName: "SMITH",
+    licenceStatus: "Valid",
+    entitlements: [
+      {
+        categoryCode: "B",
+        categoryType: "Full",
+        categoryStatus: "Valid",
       },
-    };
+    ],
+  };
 
-    http
-      .domain("udp")
-      .get("/identity/dvla", { headers: { "User-Id": userId } })
-      .reply(200, serviceIdentityLink);
+  it.for([
+    {
+      scenario: "both status qualifier fields",
+      fields: {
+        statusQualifier: "Short period disqualification",
+        disqualifiedUntil: "2030-06-30",
+      },
+    },
+    {
+      scenario: "only the status qualifier",
+      fields: { statusQualifier: "Short period disqualification" },
+    },
+    {
+      scenario: "only the disqualified until date",
+      fields: { disqualifiedUntil: "2030-06-30" },
+    },
+    {
+      scenario: "neither status qualifier field",
+      fields: {},
+    },
+  ])(
+    "returns 200 with the customer driving licence details when DVLA return $scenario",
+    async ({ fields }, { http, sdk }) => {
+      const mockLicenceResponse = {
+        customerDrivingLicence: { ...baseLicence, ...fields },
+      };
 
-    http.gateway("dvla").get("/authenticate").reply(200, session);
+      http
+        .domain("udp")
+        .get("/identity/dvla", { headers: { "User-Id": userId } })
+        .reply(200, serviceIdentityLink);
 
-    http
-      .gateway("dvla")
-      .get("/customer/licence", {
-        headers: { auth: token },
-        query: { linkingId },
-      })
-      .reply(200, mockLicenceResponse);
+      http.gateway("dvla").get("/authenticate").reply(200, session);
 
-    const result = await handler(
-      sdk.event.get(endpoint, { auth: userId }),
-      sdk.context(),
-    );
+      http
+        .gateway("dvla")
+        .get("/customer/licence", {
+          headers: { auth: token },
+          query: { linkingId },
+        })
+        .reply(200, mockLicenceResponse);
 
-    expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body)).toStrictEqual(mockLicenceResponse);
-  });
+      const result = await handler(
+        sdk.event.get(endpoint, { auth: userId }),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(200);
+      expect(JSON.parse(result.body)).toStrictEqual(mockLicenceResponse);
+    },
+  );
+
+  it.for([
+    {
+      scenario: "a status qualifier outside the DVLA spec",
+      fields: { statusQualifier: "Disqualified until Test Pass" },
+    },
+    {
+      scenario: "a disqualified until value that is not a date",
+      fields: { disqualifiedUntil: "30/06/2030" },
+    },
+    {
+      scenario: "null status qualifier fields",
+      fields: { statusQualifier: null, disqualifiedUntil: null },
+    },
+  ])(
+    "returns 502 when DVLA return $scenario",
+    async ({ fields }, { http, sdk }) => {
+      http
+        .domain("udp")
+        .get("/identity/dvla", { headers: { "User-Id": userId } })
+        .reply(200, serviceIdentityLink);
+
+      http.gateway("dvla").get("/authenticate").reply(200, session);
+
+      http
+        .gateway("dvla")
+        .get("/customer/licence", {
+          headers: { auth: token },
+          query: { linkingId },
+        })
+        .reply(200, { customerDrivingLicence: { ...baseLicence, ...fields } });
+
+      const result = await handler(
+        sdk.event.get(endpoint, { auth: userId }),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(502);
+    },
+  );
 
   it.for([
     {

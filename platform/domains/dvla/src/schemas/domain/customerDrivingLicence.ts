@@ -434,6 +434,26 @@ export const customerDriversLicenceSchema = z
         .optional()
         .describe("The current activation state of the licence"),
 
+      statusQualifier: z
+        .enum([
+          "For re-assessment only",
+          "Photo licence invitation sent",
+          "Short period disqualification",
+          "Until test passed",
+          "Until extended test passed",
+          "Pending sentence",
+          "For life",
+        ])
+        .optional()
+        .describe("The sub qualifier of the licence"),
+
+      disqualifiedUntil: z.iso
+        .date()
+        .optional()
+        .describe(
+          "The date the driver's disqualification ends. Where there are several disqualifications, this is the longest end date. Only relevant when licenceStatus is Disqualified",
+        ),
+
       entitlements: z
         .array(entitlementSchema)
         .optional()
