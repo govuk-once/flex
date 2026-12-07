@@ -445,6 +445,51 @@ describe("DVLA Service Gateway", () => {
         platform.gatewayResult(200, { body: JwkSetSchema.parse(rotatedJwks) }),
       );
     });
+
+    it("keeps serving the cached JWKS when a refetch fails", async ({
+      http,
+      platform,
+    }) => {
+      const ttl = 60 * 60 * 1000;
+      // Start well past any JWKS cached by earlier tests
+      const start = Date.now() + 2000 * ttl;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+      // The secret cache also reads the clock, so each jump refetches it
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      http
+        .url(mockConsumerConfig.wellKnownJwkUrl)
+        .get("/.well-known/jwks.json")
+        .reply(200, mockPublicJwks)
+        .reply(503)
+        .reply(503);
+
+      const event = platform.gatewayEvent.get("/v1/well-known-jwks");
+      const context = platform.context();
+
+      const first = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl);
+      const duringOutage = await handler(event, context);
+
+      // The failed refetch isn't cached, so the next request tries again
+      clock.mockReturnValue(start + ttl + 1);
+      const stillDuringOutage = await handler(event, context);
+
+      clock.mockRestore();
+
+      const { JwkSetSchema } = await import("./schemas/domain/wellKnownJwk");
+
+      expect(first).toStrictEqual(
+        platform.gatewayResult(200, {
+          body: JwkSetSchema.parse(mockPublicJwks),
+        }),
+      );
+      expect(duringOutage).toStrictEqual(first);
+      expect(stillDuringOutage).toStrictEqual(first);
+    });
   });
 
   describe("POST /v1/share-code", () => {

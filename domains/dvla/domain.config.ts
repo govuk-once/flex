@@ -35,6 +35,18 @@ export const { config, route, routeContext } = domain({
      * uses dev keys on personal and PR stages.
      */
   },
+  featureFlags: {
+    /**
+     * Personal and PR stages count as development for flags. Staging and
+     * production return 404 until the payment token KMS keys exist, rather
+     * than calling DVLA only to fail with a 500.
+     */
+    paymentTokenEnabled: {
+      description: "Serve GET /v1/customer/payment-token",
+      default: false,
+      environments: ["development"],
+    },
+  },
   integrations: {
     dvlaUnlinkUser: {
       type: "gateway",
@@ -142,6 +154,7 @@ export const { config, route, routeContext } = domain({
               "udpGetLinkingId",
             ],
             query: PaymentTokenQuerySchema,
+            featureFlags: ["paymentTokenEnabled"],
             resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: PaymentTokenSchema,
           },

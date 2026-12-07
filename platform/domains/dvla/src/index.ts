@@ -24,3 +24,4 @@ export type {
   VehicleEnquiryRequestBodySchema,
   VehicleEnquiryResponseSchema,
 } from "./schemas/remote/vehicleEnquiry";
+export type { JwkSet } from "./schemas/remote/wellKnownJwk";

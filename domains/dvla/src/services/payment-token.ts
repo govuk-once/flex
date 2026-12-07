@@ -7,8 +7,8 @@ import {
 } from "@aws-sdk/client-kms";
 import { config } from "@domain";
 import type { InferRouteContext } from "@flex/sdk";
-import { Environment } from "@flex/utils";
-import type { PaymentToken } from "@schemas/payment-token";
+import { isPersistentEnvironment } from "@flex/utils";
+import type { JwkSetSchema, PaymentToken } from "@schemas/payment-token";
 import type { CustomerVehiclesSchema } from "@schemas/vehicle";
 import createHttpError from "http-errors";
 import * as jose from "jose";
@@ -30,10 +30,13 @@ type Logger = PaymentTokenContext["logger"];
 /** The fields of a vehicle in the user's vehicle list that the token needs */
 export type PaymentTokenVehicle = Pick<
   z.output<typeof CustomerVehiclesSchema>["customerVehicles"][number],
-  "vehicleId" | "registrationNumber" | "taxStatus" | "taxedUntil"
+  "vehicleId" | "registrationNumber" | "taxedUntil"
 >;
 
-type NonceInputs = Omit<PaymentTokenVehicle, "registrationNumber">;
+type NonceInputs = Pick<PaymentTokenVehicle, "vehicleId" | "taxedUntil">;
+
+type Jwk = z.output<typeof JwkSetSchema>["keys"][number];
+type EcJwk = Extract<Jwk, { kty: "EC" }>;
 
 /**
  * TODO: confirm claim names, issuer and audience with DVLA
@@ -43,7 +46,7 @@ const AUDIENCE = "dvla-payments";
 const TOKEN_TTL_SECONDS = 120;
 
 /** Bump when the nonce inputs change so new nonces never collide with old ones */
-const NONCE_VERSION = "v1";
+const NONCE_VERSION = "v2";
 
 /**
  * Elliptic curve (P-256) algorithms throughout, so no RSA keys are needed.
@@ -54,12 +57,6 @@ const ENCRYPTION_CURVE = "P-256";
 const CONTENT_ENCRYPTION = "A256GCM";
 const SIGNING_ALG = "ES256";
 const P256_COORDINATE_LENGTH = 32;
-
-/** Stages that must use the real KMS keys and never fall back to dev keys */
-const KMS_REQUIRED_STAGES: readonly string[] = [
-  Environment.staging,
-  Environment.production,
-];
 
 const kmsClient = new KMSClient({ region: process.env.AWS_REGION });
 
@@ -79,6 +76,12 @@ interface TokenKeys {
   /** Set only for dev keys: used when DVLA's JWKS has no usable key */
   fallbackEncryptionKey?: EncryptionKey;
 }
+
+/**
+ * The keys don't change for the life of the Lambda, so they're built once.
+ * `config` records what they were built from, so a change rebuilds them.
+ */
+let tokenKeysCache: { config: string; keys: TokenKeys } | undefined;
 
 /**
  * Builds a short-lived token for the DVLA payment flow: a signed JWT,
@@ -127,28 +130,45 @@ export async function createPaymentToken(
 /**
  * Uses the KMS keys when their ARNs are configured. Until the keys exist (see
  * the KMS constraints in the spike brief), personal and PR stages fall back to
- * dev keys derived from a seed; staging and production never do.
+ * dev keys derived from a seed. Persistent environments (development, staging
+ * and production) never do, and nor does a Lambda with no FLEX_ENVIRONMENT, so
+ * a missing or misspelt stage fails closed.
  */
 function getTokenKeys(logger: Logger): TokenKeys {
-  const { paymentTokenSigningKey, paymentTokenNonceKey, FLEX_ENVIRONMENT } =
-    process.env;
+  const {
+    paymentTokenSigningKey,
+    paymentTokenNonceKey,
+    FLEX_ENVIRONMENT,
+    FLEX_DVLA_PAYMENT_TOKEN_DEV_SEED,
+  } = process.env;
 
   if (paymentTokenSigningKey && paymentTokenNonceKey) {
-    return createKmsKeys(paymentTokenSigningKey, paymentTokenNonceKey);
+    return cacheTokenKeys(
+      `kms|${paymentTokenSigningKey}|${paymentTokenNonceKey}`,
+      () => createKmsKeys(paymentTokenSigningKey, paymentTokenNonceKey),
+    );
   }
 
-  if (FLEX_ENVIRONMENT && KMS_REQUIRED_STAGES.includes(FLEX_ENVIRONMENT)) {
+  if (!FLEX_ENVIRONMENT || isPersistentEnvironment(FLEX_ENVIRONMENT)) {
     logger.error("Payment token KMS keys are not configured");
     throw new createHttpError.InternalServerError();
   }
 
-  logger.warn("Payment token KMS keys are not configured, using dev keys");
+  const seed = FLEX_DVLA_PAYMENT_TOKEN_DEV_SEED ?? DEFAULT_DEV_SEED;
 
-  return createDevKeys(
-    deriveDevPaymentTokenKeys(
-      process.env.FLEX_DVLA_PAYMENT_TOKEN_DEV_SEED ?? DEFAULT_DEV_SEED,
-    ),
-  );
+  return cacheTokenKeys(`dev|${seed}`, () => {
+    logger.warn("Payment token KMS keys are not configured, using dev keys");
+
+    return createDevKeys(deriveDevPaymentTokenKeys(seed));
+  });
+}
+
+function cacheTokenKeys(config: string, create: () => TokenKeys): TokenKeys {
+  if (tokenKeysCache?.config !== config) {
+    tokenKeysCache = { config, keys: create() };
+  }
+
+  return tokenKeysCache.keys;
 }
 
 function createKmsKeys(signingKeyArn: string, nonceKeyArn: string): TokenKeys {
@@ -238,42 +258,59 @@ async function getEncryptionKey(
   }
 
   // RSA keys are ignored, even if DVLA publish one for encryption
-  const jwk = result.data.keys.find(
-    (key) =>
-      key.kty === "EC" &&
-      key.crv === ENCRYPTION_CURVE &&
-      key.use === "enc" &&
-      (key.alg === undefined || key.alg === ENCRYPTION_ALG),
-  );
+  const jwk = result.data.keys.find(isEncryptionKey);
 
-  if (jwk?.kty !== "EC") {
+  if (!jwk) {
     return useFallback("DVLA JWKS does not contain a P-256 encryption key");
   }
 
   const { kty, crv, x, y, kid } = jwk;
 
-  return {
-    kid,
-    key: await jose.importJWK({ kty, crv, x, y }, ENCRYPTION_ALG),
-  };
+  try {
+    return {
+      kid,
+      key: await jose.importJWK({ kty, crv, x, y }, ENCRYPTION_ALG),
+    };
+  } catch (error) {
+    return useFallback("DVLA JWKS encryption key could not be imported", {
+      kid,
+      error,
+    });
+  }
 }
 
 /**
- * Deterministic for a vehicle and tax period, so DVLA can spot a repeat
- * payment attempt however long after the first it arrives. It changes once
- * DVLA record a payment and `taxedUntil` moves on.
+ * A P-256 key for ECDH-ES+A256KW. `use` and `alg` are both optional in a JWK,
+ * so a key with no `use` still counts if its `alg` says it's for encryption.
+ * A key with neither could be a signing key, so it's skipped.
+ */
+function isEncryptionKey(key: Jwk): key is EcJwk {
+  if (key.kty !== "EC" || key.crv !== ENCRYPTION_CURVE) return false;
+
+  if (key.use === undefined) return key.alg === ENCRYPTION_ALG;
+
+  return (
+    key.use === "enc" && (key.alg === undefined || key.alg === ENCRYPTION_ALG)
+  );
+}
+
+/**
+ * An HMAC of the linking ID, vehicle ID and DVLA's `taxedUntil` date, so it's
+ * the same for every request about one vehicle until its tax changes.
+ *
+ * TODO: kept deliberately simple until DVLA confirm what they need. It repeats
+ * for a vehicle with no `taxedUntil` (untaxed or SORN) every time it's paid for.
  */
 async function createNonce(
   logger: Logger,
   keys: TokenKeys,
   linkingId: string,
-  { vehicleId, taxStatus, taxedUntil }: NonceInputs,
+  { vehicleId, taxedUntil }: NonceInputs,
 ) {
   const message = [
     NONCE_VERSION,
     linkingId,
     vehicleId,
-    taxStatus ?? "none",
     taxedUntil ?? "none",
   ].join("|");
 

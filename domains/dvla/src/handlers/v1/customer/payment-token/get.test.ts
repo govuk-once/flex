@@ -352,6 +352,68 @@ describe("GET /v1/customer/payment-token", () => {
     expect(result.statusCode).toBe(502);
   });
 
+  describe("choosing DVLA's encryption key", () => {
+    const p256Key = () => {
+      const key = jwks.keys.find(({ kid }) => kid === ENCRYPTION_KID);
+      if (!key) throw new Error("No P-256 key in the test JWKS");
+      return key;
+    };
+
+    const mockRequestWithJwks = (http: HttpFixture, keys: jose.JWK[]) => {
+      mockLinkingIdAndAuth(http);
+      mockVehicles(http, 200, createCustomerVehicles());
+      http.gateway("dvla").get("/well-known-jwks").reply(200, { keys });
+    };
+
+    it("uses a P-256 key with no use field when its alg is ECDH-ES+A256KW", async ({
+      http,
+      sdk,
+    }) => {
+      const { use: _use, ...withoutUse } = p256Key();
+
+      mockRequestWithJwks(http, [withoutUse]);
+
+      const result = await handler(
+        sdk.event.get(endpoint, request),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(200);
+      const { jweHeader } = await readToken(result);
+      expect(jweHeader.kid).toBe(ENCRYPTION_KID);
+    });
+
+    it("returns 502 for a P-256 key with neither use nor alg, which could be a signing key", async ({
+      http,
+      sdk,
+    }) => {
+      const { use: _use, alg: _alg, ...bare } = p256Key();
+
+      mockRequestWithJwks(http, [bare]);
+
+      const result = await handler(
+        sdk.event.get(endpoint, request),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(502);
+    });
+
+    it("returns 502 when DVLA's P-256 key cannot be imported", async ({
+      http,
+      sdk,
+    }) => {
+      mockRequestWithJwks(http, [{ ...p256Key(), x: "not-a-coordinate" }]);
+
+      const result = await handler(
+        sdk.event.get(endpoint, request),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(502);
+    });
+  });
+
   it("returns 500 when KMS fails to sign the token", async ({ http, sdk }) => {
     mockLinkingIdAndAuth(http);
     mockVehicles(http, 200, createCustomerVehicles());
@@ -373,6 +435,8 @@ describe("GET /v1/customer/payment-token", () => {
     beforeEach(() => {
       vi.stubEnv("paymentTokenSigningKey", undefined);
       vi.stubEnv("paymentTokenNonceKey", undefined);
+      // Dev keys are only allowed on personal and PR stages
+      vi.stubEnv("FLEX_ENVIRONMENT", "pr-123");
     });
 
     afterEach(() => {
@@ -432,7 +496,7 @@ describe("GET /v1/customer/payment-token", () => {
 
       const expectedNonce = nodeCrypto
         .createHmac("sha256", deriveDevPaymentTokenKeys().nonceSecret)
-        .update(`v1|${linkingId}|12345|Taxed|2027-01-01`)
+        .update(`v2|${linkingId}|12345|2027-01-01`)
         .digest("base64url");
 
       expect(payload.nonce).toBe(expectedNonce);
@@ -514,10 +578,12 @@ describe("GET /v1/customer/payment-token", () => {
       ).resolves.toBeDefined();
     });
 
-    it.for(["staging", "production"])(
-      "returns 500 instead of using dev keys in %s",
+    it.for(["development", "staging", "production", undefined])(
+      "returns 500 instead of using dev keys when FLEX_ENVIRONMENT is %s",
       async (stage, { http, sdk }) => {
         vi.stubEnv("FLEX_ENVIRONMENT", stage);
+        // Turn the route on, as it would be once the KMS keys exist
+        vi.stubEnv("paymentTokenEnabled", "true");
 
         mockLinkingIdAndAuth(http);
         mockVehicles(http, 200, createCustomerVehicles());
@@ -531,6 +597,41 @@ describe("GET /v1/customer/payment-token", () => {
       },
     );
   });
+  describe("paymentTokenEnabled feature flag", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.for(["staging", "production"])(
+      "returns 404 in %s without calling UDP or DVLA",
+      async (stage, { sdk }) => {
+        vi.stubEnv("FLEX_ENVIRONMENT", stage);
+
+        // No HTTP mocks, so any call to UDP or DVLA would fail the test
+        const result = await handler(
+          sdk.event.get(endpoint, request),
+          sdk.context(),
+        );
+
+        expect(result.statusCode).toBe(404);
+        expect(mockKmsSend).not.toHaveBeenCalled();
+      },
+    );
+
+    it("returns 404 when switched off with an environment variable", async ({
+      sdk,
+    }) => {
+      vi.stubEnv("paymentTokenEnabled", "false");
+
+      const result = await handler(
+        sdk.event.get(endpoint, request),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(404);
+    });
+  });
+
   describe("registration matching", () => {
     const vehicles = {
       customerVehicles: [

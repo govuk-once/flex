@@ -116,7 +116,7 @@ The lookup uses the user's linking ID, which proves the user owns the vehicle, a
 2. Signs them as an `ES256` (P-256) JWT with the payment token signing key.
 3. Encrypts the JWT as an `ECDH-ES+A256KW` / `A256GCM` JWE, using the first P-256 `use: "enc"` key in DVLA's JWKS. RSA keys in the JWKS are ignored, so the route uses no RSA keys at all.
 
-The `nonce` is an HMAC (from the payment token nonce key) of the linking ID, vehicle ID, tax status and taxed-until date. It's the same for every request about one vehicle and tax period, so DVLA can reject a second payment for a period that's already paid. It changes once `taxedUntil` moves on.
+The `nonce` is an HMAC (from the payment token nonce key) of the linking ID, vehicle ID and DVLA's `taxedUntil` date. It's the same for every request about one vehicle until its tax changes, so DVLA can spot a repeat payment attempt. It's deliberately simple until DVLA confirm what they need: for a vehicle with no `taxedUntil` (untaxed or SORN) it repeats every time the vehicle is paid for.
 
 KMS failures return `500`. A JWKS that can't be fetched, or has no encryption key, returns `502`.
 

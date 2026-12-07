@@ -18,6 +18,11 @@ const endpoint = "GET /v1/customer/payment-token";
 type PaymentTokenContext = InferRouteContext<typeof config, typeof endpoint>;
 
 export const handler = route(endpoint, async (ctx) => {
+  // Respond as if the route doesn't exist, before calling UDP or DVLA
+  if (!ctx.featureFlags.paymentTokenEnabled) {
+    throw new createHttpError.NotFound();
+  }
+
   try {
     const [userLinkingId, auth] = await Promise.all([
       getUserLinkingId(ctx),
