@@ -1,5 +1,9 @@
 export { DriversLicenceSchema } from "./licence";
-export { JwkSetSchema, PaymentTokenSchema } from "./payment-token";
+export {
+  JwkSetSchema,
+  PaymentTokenQuerySchema,
+  PaymentTokenSchema,
+} from "./payment-token";
 export { SessionSchema } from "./session";
 export {
   ShareCodeResponseSchema,

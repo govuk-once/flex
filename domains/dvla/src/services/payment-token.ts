@@ -9,7 +9,7 @@ import { config } from "@domain";
 import type { InferRouteContext } from "@flex/sdk";
 import { Environment } from "@flex/utils";
 import type { PaymentToken } from "@schemas/payment-token";
-import type { CustomerVehicleSchema } from "@schemas/vehicle";
+import type { CustomerVehiclesSchema } from "@schemas/vehicle";
 import createHttpError from "http-errors";
 import * as jose from "jose";
 import type { z } from "zod";
@@ -17,37 +17,40 @@ import type { z } from "zod";
 import {
   DEFAULT_DEV_SEED,
   deriveDevPaymentTokenKeys,
-  DEV_ENCRYPTION_ALG,
   type DevPaymentTokenKeys,
 } from "./payment-token-dev-keys";
 
 type PaymentTokenContext = InferRouteContext<
   typeof config,
-  "POST /v1/customer/vehicle/:id/payment-token"
+  "GET /v1/customer/payment-token"
 >;
 
 type Logger = PaymentTokenContext["logger"];
 
-type CustomerVehicle = z.output<
-  typeof CustomerVehicleSchema
->["customerVehicleDetails"];
-
-type NonceInputs = Pick<
-  CustomerVehicle,
-  "vehicleId" | "taxStatus" | "taxedUntil"
+/** The fields of a vehicle in the user's vehicle list that the token needs */
+export type PaymentTokenVehicle = Pick<
+  z.output<typeof CustomerVehiclesSchema>["customerVehicles"][number],
+  "vehicleId" | "registrationNumber" | "taxStatus" | "taxedUntil"
 >;
+
+type NonceInputs = Omit<PaymentTokenVehicle, "registrationNumber">;
 
 /**
  * TODO: confirm claim names, issuer and audience with DVLA
  */
-const ISSUER = "flex";
+const ISSUER = "urn:gds:flex:dvla-payment-token";
 const AUDIENCE = "dvla-payments";
 const TOKEN_TTL_SECONDS = 120;
 
 /** Bump when the nonce inputs change so new nonces never collide with old ones */
 const NONCE_VERSION = "v1";
 
-const ENCRYPTION_ALG = "RSA-OAEP-256";
+/**
+ * Elliptic curve (P-256) algorithms throughout, so no RSA keys are needed.
+ * DVLA's JWKS must therefore publish a P-256 encryption key.
+ */
+const ENCRYPTION_ALG = "ECDH-ES+A256KW";
+const ENCRYPTION_CURVE = "P-256";
 const CONTENT_ENCRYPTION = "A256GCM";
 const SIGNING_ALG = "ES256";
 const P256_COORDINATE_LENGTH = 32;
@@ -62,13 +65,12 @@ const kmsClient = new KMSClient({ region: process.env.AWS_REGION });
 
 interface EncryptionKey {
   kid: string;
-  alg: string;
   key: CryptoKey | jose.KeyObject;
 }
 
 /**
  * Signs with, and derives nonces from, either the KMS keys or the dev keys.
- * `sign` returns the raw `r || s` signature JWS expects.
+ * `sign` returns the signature in the form JWS expects.
  */
 interface TokenKeys {
   signingKid: string;
@@ -85,7 +87,7 @@ interface TokenKeys {
 export async function createPaymentToken(
   ctx: PaymentTokenContext,
   linkingId: string,
-  vehicle: CustomerVehicle,
+  vehicle: PaymentTokenVehicle,
 ): Promise<PaymentToken> {
   const keys = getTokenKeys(ctx.logger);
 
@@ -112,7 +114,7 @@ export async function createPaymentToken(
     new TextEncoder().encode(signedJwt),
   )
     .setProtectedHeader({
-      alg: encryptionKey.alg,
+      alg: ENCRYPTION_ALG,
       enc: CONTENT_ENCRYPTION,
       cty: "JWT",
       kid: encryptionKey.kid,
@@ -200,11 +202,7 @@ function createDevKeys({
       Promise.resolve(
         createHmac("sha256", nonceSecret).update(message).digest(),
       ),
-    fallbackEncryptionKey: {
-      kid: encryption.kid,
-      alg: DEV_ENCRYPTION_ALG,
-      key: encryption.publicKey,
-    },
+    fallbackEncryptionKey: { kid: encryption.kid, key: encryption.publicKey },
   };
 }
 
@@ -239,19 +237,24 @@ async function getEncryptionKey(
     });
   }
 
+  // RSA keys are ignored, even if DVLA publish one for encryption
   const jwk = result.data.keys.find(
-    ({ use, alg }) =>
-      use === "enc" && (alg === undefined || alg === ENCRYPTION_ALG),
+    (key) =>
+      key.kty === "EC" &&
+      key.crv === ENCRYPTION_CURVE &&
+      key.use === "enc" &&
+      (key.alg === undefined || key.alg === ENCRYPTION_ALG),
   );
 
-  if (!jwk) return useFallback("DVLA JWKS does not contain an encryption key");
+  if (jwk?.kty !== "EC") {
+    return useFallback("DVLA JWKS does not contain a P-256 encryption key");
+  }
 
-  const { kty, n, e, kid } = jwk;
+  const { kty, crv, x, y, kid } = jwk;
 
   return {
     kid,
-    alg: ENCRYPTION_ALG,
-    key: await jose.importJWK({ kty, n, e }, ENCRYPTION_ALG),
+    key: await jose.importJWK({ kty, crv, x, y }, ENCRYPTION_ALG),
   };
 }
 

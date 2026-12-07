@@ -13,7 +13,7 @@ type Endpoints =
   | "GET /v1/customer/licence"
   | "GET /v1/customer/vehicles"
   | "GET /v1/customer/vehicle/:id"
-  | "POST /v1/customer/vehicle/:id/payment-token";
+  | "GET /v1/customer/payment-token";
 
 const context = routeContext<Endpoints>;
 

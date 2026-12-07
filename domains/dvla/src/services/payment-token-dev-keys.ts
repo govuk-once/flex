@@ -20,7 +20,6 @@ export const DEFAULT_DEV_SEED = "flex-dev-payment-token"; // pragma: allowlist s
 
 export const DEV_SIGNING_KID = "flex-dev-signing";
 export const DEV_ENCRYPTION_KID = "flex-dev-encryption";
-export const DEV_ENCRYPTION_ALG = "ECDH-ES+A256KW";
 
 interface DevKeyPair {
   kid: string;

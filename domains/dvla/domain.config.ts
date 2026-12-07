@@ -6,6 +6,7 @@ import {
   CustomerVehiclesSchema,
   DriversLicenceSchema,
   JwkSetSchema,
+  PaymentTokenQuerySchema,
   PaymentTokenSchema,
   SessionSchema,
   ShareCodeResponseSchema,
@@ -130,16 +131,17 @@ export const { config, route, routeContext } = domain({
           },
         },
       },
-      "/customer/vehicle/:id/payment-token": {
-        POST: {
+      "/customer/payment-token": {
+        GET: {
           public: {
-            name: "post-customer-vehicle-payment-token",
+            name: "get-customer-payment-token",
             integrations: [
               "dvlaAuthenticate",
-              "dvlaGetCustomerVehicle",
+              "dvlaGetCustomerVehicles",
               "dvlaGetWellKnownJwk",
               "udpGetLinkingId",
             ],
+            query: PaymentTokenQuerySchema,
             resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: PaymentTokenSchema,
           },

@@ -16,7 +16,7 @@ import {
 import * as jose from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, vi } from "vitest";
 
-import { handler } from "./post";
+import { handler } from "./get";
 
 const NONCE_SECRET = "test-nonce-secret"; // pragma: allowlist secret
 const ENCRYPTION_KID = "dvla-enc-2026-12";
@@ -29,7 +29,9 @@ vi.mock("@aws-sdk/client-kms", () => ({
   },
   SignCommand: class {
     readonly command = "Sign";
-    constructor(public input: { Message: Uint8Array }) {}
+    constructor(
+      public input: { Message: Uint8Array; SigningAlgorithm: string },
+    ) {}
   },
   GenerateMacCommand: class {
     readonly command = "GenerateMac";
@@ -39,7 +41,7 @@ vi.mock("@aws-sdk/client-kms", () => ({
 
 interface MockCommand {
   command: "Sign" | "GenerateMac";
-  input: { Message: Uint8Array };
+  input: { Message: Uint8Array; SigningAlgorithm?: string };
 }
 
 let signingPrivateKey: nodeCrypto.KeyObject;
@@ -54,12 +56,13 @@ beforeAll(async () => {
   signingPrivateKey = signingKeys.privateKey;
   signingPublicKey = signingKeys.publicKey;
 
-  const encryptionKeys = nodeCrypto.generateKeyPairSync("rsa", {
-    modulusLength: 2048,
+  const encryptionKeys = nodeCrypto.generateKeyPairSync("ec", {
+    namedCurve: "P-256",
   });
   encryptionPrivateKey = encryptionKeys.privateKey;
 
-  const { publicKey: dvlaSigningPublicKey } = nodeCrypto.generateKeyPairSync(
+  // DVLA's own RSA keys, which must be ignored for encryption
+  const { publicKey: dvlaRsaPublicKey } = nodeCrypto.generateKeyPairSync(
     "rsa",
     { modulusLength: 2048 },
   );
@@ -67,15 +70,21 @@ beforeAll(async () => {
   jwks = {
     keys: [
       {
-        ...(await jose.exportJWK(dvlaSigningPublicKey)),
+        ...(await jose.exportJWK(dvlaRsaPublicKey)),
         use: "sig",
         alg: "PS256",
         kid: "dvla-sig",
       },
       {
-        ...(await jose.exportJWK(encryptionKeys.publicKey)),
+        ...(await jose.exportJWK(dvlaRsaPublicKey)),
         use: "enc",
         alg: "RSA-OAEP-256",
+        kid: "dvla-rsa-enc",
+      },
+      {
+        ...(await jose.exportJWK(encryptionKeys.publicKey)),
+        use: "enc",
+        alg: "ECDH-ES+A256KW",
         kid: ENCRYPTION_KID,
       },
     ],
@@ -86,6 +95,9 @@ beforeEach(() => {
   // Stand in for KMS with real keys so the token can be decrypted and verified
   mockKmsSend.mockImplementation(({ command, input }: MockCommand) => {
     if (command === "Sign") {
+      expect(input.SigningAlgorithm).toBe("ECDSA_SHA_256");
+
+      // Like KMS, Node returns ECDSA signatures DER-encoded
       return {
         Signature: nodeCrypto.sign("sha256", input.Message, signingPrivateKey),
       };
@@ -100,19 +112,19 @@ beforeEach(() => {
   });
 });
 
-const createCustomerVehicle = (overrides = {}) => ({
-  customerVehicleDetails: {
-    vehicleId: 12345,
-    registrationNumber: "AA11ABC",
-    make: "FORD",
-    motStatus: "Valid",
-    taxStatus: "Taxed",
-    taxedUntil: "2027-01-01",
-    dateOfFirstRegistration: "2020-01-01",
-    fuelType: "PETROL",
-    colour: "BLACK",
-    ...overrides,
-  },
+const createVehicle = (overrides = {}) => ({
+  vehicleId: 12345,
+  registrationNumber: "AA11ABC",
+  make: "FORD",
+  motStatus: "Valid",
+  taxStatus: "Taxed",
+  taxedUntil: "2027-01-01",
+  ...overrides,
+});
+
+/** The user's vehicle list, containing one vehicle by default */
+const createCustomerVehicles = (overrides = {}) => ({
+  customerVehicles: [createVehicle(overrides)],
 });
 
 async function readToken({ body }: { body: string }) {
@@ -129,16 +141,15 @@ async function readToken({ body }: { body: string }) {
   const { payload, protectedHeader: jwsHeader } = await jose.jwtVerify(
     new TextDecoder().decode(plaintext),
     signingPublicKey,
-    { issuer: "flex", audience: "dvla-payments" },
+    { issuer: "urn:gds:flex:dvla-payment-token", audience: "dvla-payments" },
   );
 
   return { expiresAt, jweHeader: protectedHeader, jwsHeader, payload };
 }
 
-describe("POST /v1/customer/vehicle/:id/payment-token", () => {
-  const endpoint = "/customer/vehicle/:id/payment-token";
-  const vehicleId = "12345";
-  const request = { auth: userId, params: { id: vehicleId } };
+describe("GET /v1/customer/payment-token", () => {
+  const endpoint = "/customer/payment-token";
+  const request = { auth: userId, query: { registrationNumber: "AA11ABC" } };
 
   const mockLinkingIdAndAuth = (http: HttpFixture) => {
     http
@@ -149,10 +160,10 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     http.gateway("dvla").get("/authenticate").reply(200, session);
   };
 
-  const mockVehicle = (http: HttpFixture, status: number, body?: unknown) => {
+  const mockVehicles = (http: HttpFixture, status: number, body?: unknown) => {
     http
       .gateway("dvla")
-      .get(`/customer/vehicle/${vehicleId}`, {
+      .get("/customer/vehicles", {
         headers: { auth: token },
         query: { linkingId },
       })
@@ -164,11 +175,11 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     sdk,
   }) => {
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
+    mockVehicles(http, 200, createCustomerVehicles());
     http.gateway("dvla").get("/well-known-jwks").reply(200, jwks);
 
     const result = await handler(
-      sdk.event.post(endpoint, request),
+      sdk.event.get(endpoint, request),
       sdk.context(),
     );
 
@@ -177,8 +188,8 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     const { expiresAt, jweHeader, jwsHeader, payload } =
       await readToken(result);
 
-    expect(jweHeader).toStrictEqual({
-      alg: "RSA-OAEP-256",
+    expect(jweHeader).toMatchObject({
+      alg: "ECDH-ES+A256KW",
       enc: "A256GCM",
       cty: "JWT",
       kid: ENCRYPTION_KID,
@@ -201,8 +212,8 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
   }) => {
     mockLinkingIdAndAuth(http);
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
-    mockVehicle(http, 200, createCustomerVehicle());
+    mockVehicles(http, 200, createCustomerVehicles());
+    mockVehicles(http, 200, createCustomerVehicles());
     http
       .gateway("dvla")
       .get("/well-known-jwks")
@@ -210,10 +221,10 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       .reply(200, jwks);
 
     const first = await readToken(
-      await handler(sdk.event.post(endpoint, request), sdk.context()),
+      await handler(sdk.event.get(endpoint, request), sdk.context()),
     );
     const second = await readToken(
-      await handler(sdk.event.post(endpoint, request), sdk.context()),
+      await handler(sdk.event.get(endpoint, request), sdk.context()),
     );
 
     expect(second.payload.nonce).toBe(first.payload.nonce);
@@ -223,8 +234,12 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
   it("gives a new tax period a new nonce", async ({ http, sdk }) => {
     mockLinkingIdAndAuth(http);
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
-    mockVehicle(http, 200, createCustomerVehicle({ taxedUntil: "2028-01-01" }));
+    mockVehicles(http, 200, createCustomerVehicles());
+    mockVehicles(
+      http,
+      200,
+      createCustomerVehicles({ taxedUntil: "2028-01-01" }),
+    );
     http
       .gateway("dvla")
       .get("/well-known-jwks")
@@ -232,10 +247,10 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       .reply(200, jwks);
 
     const first = await readToken(
-      await handler(sdk.event.post(endpoint, request), sdk.context()),
+      await handler(sdk.event.get(endpoint, request), sdk.context()),
     );
     const second = await readToken(
-      await handler(sdk.event.post(endpoint, request), sdk.context()),
+      await handler(sdk.event.get(endpoint, request), sdk.context()),
     );
 
     expect(second.payload.nonce).not.toBe(first.payload.nonce);
@@ -254,7 +269,7 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
         .reply(upstream);
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
 
@@ -268,13 +283,13 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     { reason: "is rate limited", upstream: 429, expected: 429 },
     { reason: "fails unexpectedly", upstream: 500, expected: 502 },
   ])(
-    "returns $expected without a token when the DVLA get vehicle integration $reason",
+    "returns $expected without a token when the DVLA get vehicles integration $reason",
     async ({ upstream, expected }, { http, sdk }) => {
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, upstream);
+      mockVehicles(http, upstream);
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
 
@@ -288,11 +303,30 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     sdk,
   }) => {
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
+    mockVehicles(http, 200, createCustomerVehicles());
     http.gateway("dvla").get("/well-known-jwks").reply(500);
 
     const result = await handler(
-      sdk.event.post(endpoint, request),
+      sdk.event.get(endpoint, request),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(502);
+  });
+
+  it("returns 502 when the DVLA JWKS only has an RSA encryption key", async ({
+    http,
+    sdk,
+  }) => {
+    mockLinkingIdAndAuth(http);
+    mockVehicles(http, 200, createCustomerVehicles());
+    http
+      .gateway("dvla")
+      .get("/well-known-jwks")
+      .reply(200, { keys: jwks.keys.filter(({ kty }) => kty === "RSA") });
+
+    const result = await handler(
+      sdk.event.get(endpoint, request),
       sdk.context(),
     );
 
@@ -304,14 +338,14 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     sdk,
   }) => {
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
+    mockVehicles(http, 200, createCustomerVehicles());
     http
       .gateway("dvla")
       .get("/well-known-jwks")
       .reply(200, { keys: jwks.keys.filter(({ use }) => use !== "enc") });
 
     const result = await handler(
-      sdk.event.post(endpoint, request),
+      sdk.event.get(endpoint, request),
       sdk.context(),
     );
 
@@ -320,7 +354,7 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
 
   it("returns 500 when KMS fails to sign the token", async ({ http, sdk }) => {
     mockLinkingIdAndAuth(http);
-    mockVehicle(http, 200, createCustomerVehicle());
+    mockVehicles(http, 200, createCustomerVehicles());
     http.gateway("dvla").get("/well-known-jwks").reply(200, jwks);
     mockKmsSend.mockImplementation(({ command, input }: MockCommand) => {
       if (command === "Sign") throw new Error("KMS unavailable");
@@ -329,7 +363,7 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
     });
 
     const result = await handler(
-      sdk.event.post(endpoint, request),
+      sdk.event.get(endpoint, request),
       sdk.context(),
     );
 
@@ -354,14 +388,14 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       sdk,
     }) => {
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, 200, createCustomerVehicle());
+      mockVehicles(http, 200, createCustomerVehicles());
       http
         .gateway("dvla")
         .get("/well-known-jwks")
         .reply(200, jwksWithoutEncryptionKey());
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
 
@@ -383,14 +417,14 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
 
     it("derives the nonce from the dev seed", async ({ http, sdk }) => {
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, 200, createCustomerVehicle());
+      mockVehicles(http, 200, createCustomerVehicles());
       http
         .gateway("dvla")
         .get("/well-known-jwks")
         .reply(200, jwksWithoutEncryptionKey());
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
       const { token } = JSON.parse(result.body) as { token: string };
@@ -409,11 +443,11 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       sdk,
     }) => {
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, 200, createCustomerVehicle());
+      mockVehicles(http, 200, createCustomerVehicles());
       http.gateway("dvla").get("/well-known-jwks").reply(500);
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
 
@@ -430,11 +464,11 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       sdk,
     }) => {
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, 200, createCustomerVehicle());
+      mockVehicles(http, 200, createCustomerVehicles());
       http.gateway("dvla").get("/well-known-jwks").reply(200, jwks);
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
       const { token } = JSON.parse(result.body) as { token: string };
@@ -449,7 +483,7 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       );
 
       expect(protectedHeader).toMatchObject({
-        alg: "RSA-OAEP-256",
+        alg: "ECDH-ES+A256KW",
         kid: ENCRYPTION_KID,
       });
       expect(jwsHeader.kid).toBe(DEV_SIGNING_KID);
@@ -462,14 +496,14 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
       vi.stubEnv("FLEX_DVLA_PAYMENT_TOKEN_DEV_SEED", "another-seed");
 
       mockLinkingIdAndAuth(http);
-      mockVehicle(http, 200, createCustomerVehicle());
+      mockVehicles(http, 200, createCustomerVehicles());
       http
         .gateway("dvla")
         .get("/well-known-jwks")
         .reply(200, jwksWithoutEncryptionKey());
 
       const result = await handler(
-        sdk.event.post(endpoint, request),
+        sdk.event.get(endpoint, request),
         sdk.context(),
       );
       const { token } = JSON.parse(result.body) as { token: string };
@@ -486,15 +520,93 @@ describe("POST /v1/customer/vehicle/:id/payment-token", () => {
         vi.stubEnv("FLEX_ENVIRONMENT", stage);
 
         mockLinkingIdAndAuth(http);
-        mockVehicle(http, 200, createCustomerVehicle());
+        mockVehicles(http, 200, createCustomerVehicles());
 
         const result = await handler(
-          sdk.event.post(endpoint, request),
+          sdk.event.get(endpoint, request),
           sdk.context(),
         );
 
         expect(result.statusCode).toBe(500);
       },
     );
+  });
+  describe("registration matching", () => {
+    const vehicles = {
+      customerVehicles: [
+        createVehicle({ vehicleId: 999, registrationNumber: "ZZ99ZZZ" }),
+        createVehicle({ registrationNumber: "AA11 ABC" }),
+      ],
+    };
+
+    it.for(["AA11ABC", "aa11 abc", " AA11  ABC "])(
+      "creates a token for the matching vehicle when given %j",
+      async (registrationNumber, { http, sdk }) => {
+        mockLinkingIdAndAuth(http);
+        mockVehicles(http, 200, vehicles);
+        http.gateway("dvla").get("/well-known-jwks").reply(200, jwks);
+
+        const result = await handler(
+          sdk.event.get(endpoint, {
+            auth: userId,
+            query: { registrationNumber },
+          }),
+          sdk.context(),
+        );
+
+        expect(result.statusCode).toBe(200);
+
+        const { payload } = await readToken(result);
+
+        // The registration in the token comes from DVLA, not the request
+        expect(payload.vrm).toBe("AA11 ABC");
+      },
+    );
+
+    it("returns 404 without a token when the registration is not on the user's account", async ({
+      http,
+      sdk,
+    }) => {
+      mockLinkingIdAndAuth(http);
+      mockVehicles(http, 200, vehicles);
+
+      const result = await handler(
+        sdk.event.get(endpoint, {
+          auth: userId,
+          query: { registrationNumber: "BB22BBB" },
+        }),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(404);
+      expect(mockKmsSend).not.toHaveBeenCalled();
+    });
+  });
+
+  it.for<{ reason: string; query: Record<string, string> }>([
+    { reason: "the registration is missing", query: {} },
+    {
+      reason: "other parameters are given",
+      query: { registrationNumber: "AA11ABC", vehicleId: "12345" },
+    },
+    {
+      reason: "the registration is too short",
+      query: { registrationNumber: "A" },
+    },
+    {
+      reason: "the registration is too long",
+      query: { registrationNumber: "AA11ABCD" },
+    },
+    {
+      reason: "the registration has other characters",
+      query: { registrationNumber: "AA11-AB" },
+    },
+  ])("returns 400 when $reason", async ({ query }, { sdk }) => {
+    const result = await handler(
+      sdk.event.get(endpoint, { auth: userId, query }),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(400);
   });
 });
