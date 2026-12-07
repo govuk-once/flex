@@ -3,6 +3,7 @@ import { domain } from "@flex/sdk";
 import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
+  CAPIClaimsResponseSchema,
   PaymentsQueryResponseSchema,
 } from "./src/schemas";
 
@@ -46,6 +47,16 @@ export const { config, route, routeContext } = domain({
             integrations: [],
             resources: ["encryptionKeyArn"],
             response: PaymentsQueryResponseSchema,
+          },
+        },
+      },
+      "/payment-data-aggregator/capi-claims": {
+        GET: {
+          public: {
+            name: "capi-claims",
+            integrations: [],
+            resources: ["encryptionKeyArn"],
+            response: CAPIClaimsResponseSchema,
           },
         },
       },
