@@ -1,5 +1,5 @@
 import { getSecret } from "@aws-lambda-powertools/parameters/secrets";
-import { logger } from "@flex/logging";
+import { addSecretValue, logger } from "@flex/logging";
 import type { APIGatewayProxyResultV2 } from "aws-lambda";
 import { z } from "zod";
 
@@ -24,12 +24,24 @@ interface JwksResponse {
 const SECRET_NAME = "/development/flex-secret/auth/e2e/private_jwk";
 const CACHE_MAX_AGE = 300;
 
+// Private members per RFC 7518 §6.3.2
+const PRIVATE_JWK_MEMBERS = ["d", "p", "q", "dp", "dq", "qi", "oth"] as const;
+
+function registerPrivateMembers(jwk: unknown): void {
+  if (!jwk || typeof jwk !== "object") return;
+
+  const members = jwk as Record<string, unknown>;
+  addSecretValue(PRIVATE_JWK_MEMBERS.map((member) => members[member]));
+}
+
 export const handler = async (): Promise<APIGatewayProxyResultV2> => {
   try {
     const rawSecret = await getSecret(SECRET_NAME, {
       maxAge: CACHE_MAX_AGE,
       transform: "json",
     });
+
+    registerPrivateMembers(rawSecret);
 
     const validatedSecret = SecretSchema.parse(rawSecret);
 
