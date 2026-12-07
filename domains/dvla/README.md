@@ -123,7 +123,9 @@ KMS failures return `500`. A JWKS that can't be fetched, or has no encryption ke
 **Keys.** The route uses KMS keys when the `paymentTokenSigningKey` and `paymentTokenNonceKey` ARNs are set. Those keys don't exist yet, and the platform only grants `kms:Decrypt`, so they aren't declared in `domain.config.ts`. Until they are:
 
 - **Personal and PR stages** use dev keys derived from a seed ([`payment-token-dev-keys.ts`](./src/services/payment-token-dev-keys.ts)). If DVLA's JWKS can't be fetched or has no encryption key, the token is encrypted to a dev key (`kid: flex-dev-encryption`) instead of returning `502`. The seed isn't secret, so these tokens protect nothing.
-- **Staging and production** never use dev keys. Without the KMS keys the route returns `500`.
+- **Persistent environments** (`development`, `staging` and `production`) never use dev keys, and nor does a Lambda with no `FLEX_ENVIRONMENT`. Without the KMS keys the route returns `500`.
+
+**Feature flag.** The route is behind `paymentTokenEnabled`, which is on in `development` (personal and PR stages count as `development` for flags) and off in staging and production. While it's off, the route returns `404` before calling UDP, DVLA or KMS. Setting a `paymentTokenEnabled` environment variable to `true` or `false` on the Lambda overrides it. In practice the route only produces tokens on personal and PR stages until the KMS keys exist: `development` has the flag on but returns `500` without them.
 
 To read a token from your stage, run `pnpm payment-token:decrypt <token>` from the repository root. See [`.env.payment-token.example`](/.env.payment-token.example).
 
