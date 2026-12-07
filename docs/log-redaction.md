@@ -28,7 +28,7 @@ These are never bypassed, regardless of environment or toggle settings.
 
 **By value:** JWT tokens (strings starting with `eyJ...`)
 
-**By runtime registration:** Secret values registered with `addSecretValue()` are replaced inline wherever they appear in log strings, including inside messages and error text. The SDK registers every `secret` resource a route loads before the handler runs, so domain code does not need to do anything. A JSON secret registers each of its string values. Secrets fetched by any other means (for example platform functions that call Secrets Manager directly) must be registered by the code that loads them:
+**By runtime registration:** Secret values registered with `addSecretValue()` are replaced inline wherever they appear in log strings, including inside messages and error text. The SDK registers every `secret` resource a route loads before the handler runs, so domain code does not need to do anything. Service gateways register every `secret` resource each time they resolve it, so rotated values are covered. A JSON secret registers each of its string values, including any non-secret config stored in the same secret. Secrets fetched by any other means (for example platform functions that call Secrets Manager directly) must be registered by the code that loads them:
 
 ```typescript
 import { addSecretValue } from "@flex/logging";

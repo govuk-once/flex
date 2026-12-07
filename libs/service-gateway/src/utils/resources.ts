@@ -1,4 +1,5 @@
 import { getSecret } from "@aws-lambda-powertools/parameters/secrets";
+import { addSecretValue } from "@flex/logging";
 import { assertNever } from "@flex/utils";
 
 import type {
@@ -44,6 +45,9 @@ function isResolvableResource(
 
 async function resolveResource(resource: ResolvableResource) {
   const rawValue = await loadSecret(resolveArn(resource));
+
+  // Registered on every resolve so rotated values are redacted too
+  addSecretValue(rawValue);
 
   const parsed = resource.config.safeParse(rawValue);
 
