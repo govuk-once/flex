@@ -1,1 +1,4 @@
-export { config as default } from "@flex/config/eslint";
+import { config } from "@flex/config/eslint";
+import { globalIgnores } from "eslint/config";
+
+export default [...config, globalIgnores([".claude/"])];

@@ -33,3 +33,6 @@ cdk.context.json
 *.http
 
 eslint-report.json
+
+# Local Claude Code skills, not yet shared
+platform/domains/dvla/.claude/
