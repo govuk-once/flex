@@ -5,12 +5,10 @@ export function getTestData(): ResidencyResponse {
     statusCode: "200",
     status: "success",
     data: {
-      address_line1:
-        "PYhxwnTKMFcRbZztROGcyttKAXIDLsdELusfNgFzedimIoTXkyGUadYHbPYRqunjnhf", // pragma: allowlist secret
-      address_line2:
-        "VmvQKFDMhKdJgElbuACyvKNosvwmmkekZIrcReRtPqwjXkpZUvJHehmLYwMRDpk", // pragma: allowlist secret
-      post_town: "Ky",
-      postcode: "CF10 1EP",
+      address_line1: "53 Alexandra Hill",
+      address_line2: "Cyncoed",
+      post_town: "Cardiff",
+      postcode: "CF23 8ST",
     },
   };
 }

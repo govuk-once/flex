@@ -22,11 +22,17 @@ Alternatively, run `pnpm <command>` from within `domains/dwp/`.
 
 ### Handlers
 
-| Name                                                                         | Access | Description                    | Code                                                                      |
-| ---------------------------------------------------------------------------- | ------ | ------------------------------ | ------------------------------------------------------------------------- |
-| [`GET /v1/payment-data-aggregator/award-aggregator`](#get-v1awardAggregator) | Public | Retrieve aggregated award data | [View](./src/handlers/v1/payment-data-aggregator/award-aggregator/get.ts) |
-| [`GET /v1/payment-data-aggregator/award-details`](#get-v1awardDetails)       | Public | Retrieve detailed award data   | [View](./src/handlers/v1/payment-data-aggregator/award-details/get.ts)    |
-| [`GET /v1/payment-data-aggregator/payments-query`](#get-v1paymentsQuery)     | Public | Retrieve payments history      | [View](./src/handlers/v1/payment-data-aggregator/payments-query/get.ts)   |
+| Name                                                                            | Access | Description                    | Code                                                                         |
+| ------------------------------------------------------------------------------- | ------ | ------------------------------ | ---------------------------------------------------------------------------- |
+| [`GET /v1/payment-data-aggregator/award-aggregator`](#get-v1awardAggregator)    | Public | Retrieve aggregated award data | [View](./src/handlers/v1/payment-data-aggregator/award-aggregator/get.ts)    |
+| [`GET /v1/payment-data-aggregator/award-details`](#get-v1awardDetails)          | Public | Retrieve detailed award data   | [View](./src/handlers/v1/payment-data-aggregator/award-details/get.ts)       |
+| [`GET /v1/payment-data-aggregator/payments-query`](#get-v1paymentsQuery)        | Public | Retrieve payments history      | [View](./src/handlers/v1/payment-data-aggregator/payments-query/get.ts)      |
+| [`GET /v1/payment-data-aggregator/capi-claims`](#get-v1capiClaims)              | Public | Retrieve capi claims details   | [View](./src/handlers/v1/payment-data-aggregator/capi-claims/get.ts)         |
+|                                                                                 |        |                                |                                                                              |
+| [`GET /v1/personal-data-aggregator/citizen-preference`](#get-v1awardAggregator) | Public | Retrieve citizen preferences   | [View](./src/handlers/v1/personal-data-aggregator/citizen-preference/get.ts) |
+| [`GET /v1/personal-data-aggregator/core-bio`](#get-v1awardDetails)              | Public | Retrieve citizen basic details | [View](./src/handlers/v1/personal-data-aggregator/core-bio/get.ts)           |
+| [`GET /v1/personal-data-aggregator/nino`](#get-v1paymentsQuery)                 | Public | Retrieve nino details          | [View](./src/handlers/v1/personal-data-aggregator/nino/get.ts)               |
+| [`GET /v1/personal-data-aggregator/residency`](#get-v1capiClaims)               | Public | Retrieve residency details     | [View](./src/handlers/v1/personal-data-aggregator/residency/get.ts)          |
 
 ---
 
@@ -38,7 +44,9 @@ Retrieve aggregated award data.
 
 ```json
 {
-  "message": "Hello world!"
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
 }
 ```
 
@@ -52,7 +60,9 @@ Retrieve detailed award data.
 
 ```json
 {
-  "message": "Hello world!"
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
 }
 ```
 
@@ -66,7 +76,81 @@ Retrieve payments history.
 
 ```json
 {
-  "message": "Hello world!"
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/payment-data-aggregator/capi-claims`
+
+Retrieve capi claims details.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+---
+
+## GET `/v1/personal-data-aggregator/citizen-preference`
+
+Retrieve citizen preferences.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/core-bio`
+
+Retrieve basic citizen details.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/nino`
+
+Retrieve nino details.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/residency`
+
+Retrieve citizen residency details.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
 }
 ```
 
