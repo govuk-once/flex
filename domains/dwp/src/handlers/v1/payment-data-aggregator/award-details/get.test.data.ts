@@ -7,7 +7,7 @@ const getAdjustedDateLocal = (daysToAdd: number): Date => {
 };
 
 export function getTestData(): AwardDetailsResponse {
-  const futureDate = getAdjustedDateLocal(2);
+  const futureDate = getAdjustedDateLocal(3);
 
   const year = futureDate.getFullYear().toString();
   const month = String(futureDate.getMonth() + 1).padStart(2, "0");
