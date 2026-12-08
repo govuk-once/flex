@@ -266,6 +266,23 @@ describe("GET /v1/customer/licence", () => {
       expectedProviderCode: "GUK-404-05",
       expectedMessage: "Resource not found",
     },
+    {
+      reason: "cannot find the licence in the Drivers service (GUK-404-06)",
+      upstream: 404,
+      expected: 404,
+      upstreamBody: {
+        error: {
+          errors: [
+            {
+              code: "GUK-404-06",
+              title: "Driving licence not found in Drivers service",
+            },
+          ],
+        },
+      },
+      expectedProviderCode: "GUK-404-06",
+      expectedMessage: "Driving licence not found in Drivers service",
+    },
   ])(
     "returns $expected with the DVLA provider code when the get customer licence integration $reason",
     async (

@@ -29,6 +29,7 @@ export const handler = route(endpoint, async (ctx) => {
     return handleDvlaErrorResponse(error, {
       "GUK-404-04": "Driving Licence not found",
       "GUK-404-05": "Resource not found",
+      "GUK-404-06": "Driving licence not found in Drivers service",
     });
   }
 });
