@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/parameters": "2.37.0",
-    "@aws-sdk/client-secrets-manager": "3.1176.0",
+    "@aws-sdk/client-secrets-manager": "3.1182.0",
     "@flex/logging": "workspace:*",
     "@flex/telemetry": "workspace:*",
     "@middy/core": "7.9.2",
@@ -22,10 +22,10 @@
     "@flex/sdk": "workspace:*",
     "@flex/testing": "workspace:*",
     "@types/aws-lambda": "8.10.164",
-    "@types/node": "26.6.6",
-    "eslint": "10.15.0",
-    "nock": "15.0.6",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "nock": "15.0.7",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
