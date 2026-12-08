@@ -4,44 +4,48 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { loadInfra } from "./load-infra";
 
-interface AlarmResource {
-  Properties: {
-    AlarmName?: string;
-    CompositeAlarmName?: string;
-    AlarmActions?: unknown[];
-  };
+interface TemplateResource {
+  Type: string;
+  Properties: Record<string, unknown>;
 }
 
-function findCriticalAlarmsMissingAnnotation(
+function findCriticalAlarms(
   template: Template,
   criticalTopicRef: unknown,
-) {
-  const alarms = template.findResources("AWS::CloudWatch::Alarm");
-  const composites = template.findResources("AWS::CloudWatch::CompositeAlarm");
+): { alarms: string[]; missingAnnotation: string[] } {
+  const { Resources } = template.toJSON() as {
+    Resources: Record<string, TemplateResource>;
+  };
   const criticalJson = JSON.stringify(criticalTopicRef);
 
-  const missing: string[] = [];
+  const alarms: string[] = [];
+  const missingAnnotation: string[] = [];
 
-  for (const [id, resource] of Object.entries({
-    ...alarms,
-    ...composites,
-  }) as [string, AlarmResource][]) {
-    const actions = resource.Properties.AlarmActions ?? [];
-    const isCritical = actions.some(
-      (a) => JSON.stringify(a) === criticalJson,
-    );
-    if (isCritical) {
-      const name =
-        resource.Properties.AlarmName ??
+  for (const [id, resource] of Object.entries(Resources)) {
+    if (!JSON.stringify(resource).includes(criticalJson)) continue;
+
+    // EventBridge rules target the critical topic directly — they don't
+    // have CloudWatch alarm names and don't need annotations
+    if (resource.Type === "AWS::Events::Rule") continue;
+
+    const isAlarm =
+      resource.Type === "AWS::CloudWatch::Alarm" ||
+      resource.Type === "AWS::CloudWatch::CompositeAlarm";
+    if (!isAlarm) continue;
+
+    const name = String(
+      resource.Properties.AlarmName ??
         resource.Properties.CompositeAlarmName ??
-        id;
-      if (!String(name).includes(CRITICAL_ALARM_ANNOTATION)) {
-        missing.push(String(name));
-      }
+        id,
+    );
+
+    alarms.push(name);
+    if (!name.includes(CRITICAL_ALARM_ANNOTATION)) {
+      missingAnnotation.push(name);
     }
   }
 
-  return missing;
+  return { alarms, missingAnnotation };
 }
 
 function findCriticalTopicRef(template: Template, ssmKey: string) {
@@ -96,13 +100,14 @@ describe("Production critical alarm annotations", () => {
     });
 
     it("annotates every critical alarm", () => {
-      const missing = findCriticalAlarmsMissingAnnotation(
+      const { alarms, missingAnnotation } = findCriticalAlarms(
         template,
         criticalTopicRef,
       );
+      expect(alarms.length, "No critical alarms found").toBeGreaterThan(0);
       expect(
-        missing,
-        `Critical alarms missing annotation: ${missing.join(", ")}`,
+        missingAnnotation,
+        `Critical alarms missing annotation: ${missingAnnotation.join(", ")}`,
       ).toHaveLength(0);
     });
   });
@@ -142,13 +147,14 @@ describe("Production critical alarm annotations", () => {
 
     it("annotates every critical alarm", () => {
       expect(criticalTopicRef).toBeDefined();
-      const missing = findCriticalAlarmsMissingAnnotation(
+      const { alarms, missingAnnotation } = findCriticalAlarms(
         template,
         criticalTopicRef,
       );
+      expect(alarms.length, "No critical alarms found").toBeGreaterThan(0);
       expect(
-        missing,
-        `Critical alarms missing annotation: ${missing.join(", ")}`,
+        missingAnnotation,
+        `Critical alarms missing annotation: ${missingAnnotation.join(", ")}`,
       ).toHaveLength(0);
     });
   });
@@ -189,13 +195,14 @@ describe("Production critical alarm annotations", () => {
     });
 
     it("annotates every critical alarm", () => {
-      const missing = findCriticalAlarmsMissingAnnotation(
+      const { alarms, missingAnnotation } = findCriticalAlarms(
         template,
         criticalRelayRef,
       );
+      expect(alarms.length, "No critical alarms found").toBeGreaterThan(0);
       expect(
-        missing,
-        `Critical alarms missing annotation: ${missing.join(", ")}`,
+        missingAnnotation,
+        `Critical alarms missing annotation: ${missingAnnotation.join(", ")}`,
       ).toHaveLength(0);
     });
   });
@@ -229,13 +236,14 @@ describe("Production critical alarm annotations", () => {
 
     it("annotates every critical alarm", () => {
       expect(criticalTopicRef).toBeDefined();
-      const missing = findCriticalAlarmsMissingAnnotation(
+      const { alarms, missingAnnotation } = findCriticalAlarms(
         template,
         criticalTopicRef,
       );
+      expect(alarms.length, "No critical alarms found").toBeGreaterThan(0);
       expect(
-        missing,
-        `Critical alarms missing annotation: ${missing.join(", ")}`,
+        missingAnnotation,
+        `Critical alarms missing annotation: ${missingAnnotation.join(", ")}`,
       ).toHaveLength(0);
     });
   });
@@ -277,13 +285,14 @@ describe("Production critical alarm annotations", () => {
 
     it("annotates every critical alarm", () => {
       expect(criticalTopicRef).toBeDefined();
-      const missing = findCriticalAlarmsMissingAnnotation(
+      const { alarms, missingAnnotation } = findCriticalAlarms(
         template,
         criticalTopicRef,
       );
+      expect(alarms.length, "No critical alarms found").toBeGreaterThan(0);
       expect(
-        missing,
-        `Critical alarms missing annotation: ${missing.join(", ")}`,
+        missingAnnotation,
+        `Critical alarms missing annotation: ${missingAnnotation.join(", ")}`,
       ).toHaveLength(0);
     });
   });
