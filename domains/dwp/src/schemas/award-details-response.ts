@@ -7,7 +7,7 @@ export const BenefitPayment = z
     amount: z.number().describe("Amount"),
     benefitCode: z.number().describe("Benefit code"),
   })
-  .describe("");
+  .describe("GovUK App DWP - an individual payment instance");
 
 export const AmeDetails = z
   .object({
@@ -25,25 +25,29 @@ export const AmeDetails = z
   })
   .describe("GovUK App DWP - AmeLastIssued component of AwardDetailsResponse");
 
-export const SasAwardAmount = z.object({
-  name: z.string(),
-  amount: z.number(),
-  rate: z.string(),
-  startDate: z.string(),
-  endDate: z.string().optional(),
-});
+export const SasAwardAmount = z
+  .object({
+    name: z.string(),
+    amount: z.number(),
+    rate: z.string(),
+    startDate: z.string(),
+    endDate: z.string().optional(),
+  })
+  .describe("GovUK App DWP - a Sas award amount");
 
-export const SasAwardDetails = z.object({
-  award_name: z.string(),
-  award_start_date: z.string(),
-  payment_frequency: z.number().optional(),
-  award_amount_breakdown: z.array(SasAwardAmount),
-  deduction_amount_breakdown: z.object().optional(),
-  award_end_date: z.string().optional(),
-  award_type: z.string().optional(),
-  award_amount: z.number().optional(),
-  deduction_amount: z.number().optional(),
-});
+export const SasAwardDetails = z
+  .object({
+    award_name: z.string(),
+    award_start_date: z.string(),
+    payment_frequency: z.number().optional(),
+    award_amount_breakdown: z.array(SasAwardAmount),
+    deduction_amount_breakdown: z.object().optional(),
+    award_end_date: z.string().optional(),
+    award_type: z.string().optional(),
+    award_amount: z.number().optional(),
+    deduction_amount: z.number().optional(),
+  })
+  .describe("GovUK App DWP - details of a Sas award");
 
 export const SasAwards = z
   .object({

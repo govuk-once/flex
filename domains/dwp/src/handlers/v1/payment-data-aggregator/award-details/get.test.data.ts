@@ -1,6 +1,19 @@
 import { AwardDetailsResponse } from "@schemas/award-details-response";
 
+const getAdjustedDateLocal = (daysToAdd: number): Date => {
+  const adjustedDate = new Date();
+  adjustedDate.setDate(adjustedDate.getDate() + daysToAdd);
+  return adjustedDate;
+};
+
 export function getTestData(): AwardDetailsResponse {
+  const futureDate = getAdjustedDateLocal(3);
+
+  const year = futureDate.getFullYear().toString();
+  const month = String(futureDate.getMonth() + 1).padStart(2, "0");
+  const monthName = futureDate.toLocaleString("en-GB", { month: "long" });
+  const day = String(futureDate.getDate()).padStart(2, "0");
+
   return {
     awardDetailsResponse: {
       statusCode: "200",
@@ -29,12 +42,12 @@ export function getTestData(): AwardDetailsResponse {
                 },
               ],
               issueDate: "2026-11-14",
-              dueDate: "2026-11-14",
+              dueDate: "2026-11-24",
               netAmount: 3088,
               deductionValue: 0.5,
               benefitCodes: [5100],
               amount: 2000,
-              translatedDueDate: "14 November 2026",
+              translatedDueDate: "24 November 2026",
             },
           ],
         },
@@ -60,13 +73,13 @@ export function getTestData(): AwardDetailsResponse {
                   benefitCode: 5100,
                 },
               ],
-              issueDate: "2026-11-14",
-              dueDate: "2026-11-14",
+              issueDate: "2026-11-25",
+              dueDate: `${year}-${month}-${day}`,
               netAmount: 3088,
               deductionValue: 0.5,
               benefitCodes: [5100],
               amount: 2000,
-              translatedDueDate: "14 November 2026",
+              translatedDueDate: `${day} ${monthName} ${year}`,
             },
           ],
         },
