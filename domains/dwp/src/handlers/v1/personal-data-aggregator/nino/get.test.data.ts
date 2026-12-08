@@ -5,8 +5,8 @@ export function getTestData(): NinoResponse {
     statusCode: "200",
     status: "success",
     data: {
-      type: "Type 1",
-      identifier: "Identifier 1",
+      type: "72QCFIVNNbchVcbiJla6SidtKKY22D6OYmj9Kl3kolici3MY2W3xZ6xi4Sia", // pragma: allowlist secret
+      identifier: "unqSZNxaQ_MtLBGadtlk_sjHTnrxQRpRBujvjFzevJ", // pragma: allowlist secret
     },
   };
 }

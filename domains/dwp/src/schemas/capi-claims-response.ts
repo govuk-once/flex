@@ -12,7 +12,7 @@ export const CAPIAwardComponent = z
       type: z.string(),
     }),
   })
-  .describe("");
+  .describe("GovUK App DWP - A component of the award");
 
 export const CAPIAward = z
   .object({
@@ -25,7 +25,7 @@ export const CAPIAward = z
     award_totalEntitlementAmount: z.number(),
     awardComponents: z.array(CAPIAwardComponent),
   })
-  .describe("");
+  .describe("GovUK App DWP - Details of the claim award");
 
 export const CAPIClaimDetails = z
   .object({
@@ -37,7 +37,7 @@ export const CAPIClaimDetails = z
     claim_status: z.string(),
     awards: z.array(CAPIAward),
   })
-  .describe("");
+  .describe("GovUK App DWP - details of a CAPI Claim");
 
 export const CAPIClaimsResponseSchema = z
   .object({

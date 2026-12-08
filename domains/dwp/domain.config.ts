@@ -4,7 +4,11 @@ import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
   CAPIClaimsResponseSchema,
+  CitizenPreferenceResponseSchema,
+  CoreBioResponseSchema,
+  NinoResponseSchema,
   PaymentsQueryResponseSchema,
+  ResidencyResponseSchema,
 } from "./src/schemas";
 
 export const { config, route, routeContext } = domain({
@@ -57,6 +61,46 @@ export const { config, route, routeContext } = domain({
             integrations: [],
             resources: ["encryptionKeyArn"],
             response: CAPIClaimsResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/core-bio": {
+        GET: {
+          public: {
+            name: "core-bio",
+            integrations: [],
+            resources: ["encryptionKeyArn"],
+            response: CoreBioResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/residency": {
+        GET: {
+          public: {
+            name: "residency",
+            integrations: [],
+            resources: ["encryptionKeyArn"],
+            response: ResidencyResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/citizen-preference": {
+        GET: {
+          public: {
+            name: "citizen-preference",
+            integrations: [],
+            resources: ["encryptionKeyArn"],
+            response: CitizenPreferenceResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/nino": {
+        GET: {
+          public: {
+            name: "nino",
+            integrations: [],
+            resources: ["encryptionKeyArn"],
+            response: NinoResponseSchema,
           },
         },
       },
