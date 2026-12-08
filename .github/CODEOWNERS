@@ -31,11 +31,6 @@
 /domains/uns @govuk-once/govuk-once-flex-developers @govuk-once/govuk-once-notifications-developers
 /domains/dwp @govuk-once/govuk-app-backend-developers
 
-# Owners for personalisation domain
-
-/domains/ @govuk-once/govuk-once-flex-developers
-/domains/personalisation @govuk-once/govuk-app-backend-developers
-
 # ------------------------------------------------------------------
 # PLATFORM: FLEX team work
 # ------------------------------------------------------------------
