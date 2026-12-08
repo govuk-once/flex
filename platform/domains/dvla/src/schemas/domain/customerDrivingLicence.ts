@@ -444,14 +444,14 @@ export const customerDriversLicenceSchema = z
           "Pending sentence",
           "For life",
         ])
-        .optional()
+        .nullish()
         .describe("The sub qualifier of the licence"),
 
       disqualifiedUntil: z.iso
         .date()
-        .optional()
+        .nullish()
         .describe(
-          "The date the driver's disqualification ends. Where there are several disqualifications, this is the longest end date. Only relevant when licenceStatus is Disqualified",
+          "The end date of the driver's disqualification. Where there are several disqualifications, this is the longest end date. Only relevant when licenceStatus is Disqualified. The licence can remain disqualified after this date, e.g. when statusQualifier is Until test passed",
         ),
 
       entitlements: z

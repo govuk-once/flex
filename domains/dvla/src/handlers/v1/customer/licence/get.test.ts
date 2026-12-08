@@ -48,6 +48,28 @@ describe("GET /v1/customer/licence", () => {
       scenario: "neither status qualifier field",
       fields: {},
     },
+    {
+      scenario: "null status qualifier fields",
+      fields: { statusQualifier: null, disqualifiedUntil: null },
+    },
+    {
+      // Shape seen from DVLA's test environment: the end date has passed but
+      // the licence stays disqualified until the driver passes a test
+      scenario: "a disqualification until test passed with a past end date",
+      fields: {
+        licenceType: "Provisional",
+        licenceStatus: "Disqualified",
+        statusQualifier: "Until test passed",
+        disqualifiedUntil: "2006-07-14",
+        entitlements: [
+          {
+            categoryCode: "B",
+            categoryType: "Provisional",
+            categoryStatus: "Disqualified until Test Pass",
+          },
+        ],
+      },
+    },
   ])(
     "returns 200 with the customer driving licence details when DVLA return $scenario",
     async ({ fields }, { http, sdk }) => {
@@ -88,10 +110,6 @@ describe("GET /v1/customer/licence", () => {
     {
       scenario: "a disqualified until value that is not a date",
       fields: { disqualifiedUntil: "30/06/2030" },
-    },
-    {
-      scenario: "null status qualifier fields",
-      fields: { statusQualifier: null, disqualifiedUntil: null },
     },
   ])(
     "returns 502 when DVLA return $scenario",
