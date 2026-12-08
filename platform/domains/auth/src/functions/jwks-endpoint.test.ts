@@ -107,5 +107,14 @@ describe("JWKS Endpoint", () => {
         expect.arrayContaining(Object.values(privateMembers)),
       );
     });
+
+    it("does not call register when secret fails schema validation", async () => {
+      vi.mocked(getSecret).mockResolvedValue("invalid shape");
+
+      const result = await handler();
+
+      expect(result).toMatchObject({ statusCode: 500 });
+      expect(addSecretValue).not.toHaveBeenCalled();
+    });
   });
 });
