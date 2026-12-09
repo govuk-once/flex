@@ -1,6 +1,6 @@
 import type { HttpFixture } from "@flex/testing";
 import { it, publicJWKS, validJwt } from "@flex/testing";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { handler } from "./gateway";
 
@@ -352,6 +352,143 @@ describe("DVLA Service Gateway", () => {
         }),
       );
       expect(secondResult).toStrictEqual(firstResult);
+    });
+
+    it("accepts elliptic curve keys alongside RSA keys", async ({
+      http,
+      platform,
+    }) => {
+      // Start past any JWKS cached by earlier tests
+      const clock = vi
+        .spyOn(Date, "now")
+        .mockReturnValue(Date.now() + 100 * 60 * 60 * 1000);
+
+      const mixedJwks = {
+        keys: [
+          ...mockPublicJwks.keys,
+          // Not a secret, so it's allowlisted for detect-secrets. x and y are the
+          // public half of a P-256 key (the private part would be "d", which
+          // isn't here). They're copied from the published example key in
+          // RFC 7515, appendix A.3, so the key isn't ours or DVLA's and
+          // protects nothing.
+          {
+            kty: "EC",
+            crv: "P-256",
+            x: "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU", // pragma: allowlist secret
+            y: "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0", // pragma: allowlist secret
+            use: "enc",
+            alg: "ECDH-ES+A256KW",
+            kid: "dvla-ec-enc",
+          },
+        ],
+      };
+
+      stubConsumerConfig(http);
+      http
+        .url(mockConsumerConfig.wellKnownJwkUrl)
+        .get("/.well-known/jwks.json")
+        .reply(200, mixedJwks);
+
+      const result = await handler(
+        platform.gatewayEvent.get("/v1/well-known-jwks"),
+        platform.context(),
+      );
+
+      clock.mockRestore();
+
+      const { JwkSetSchema } = await import("./schemas/domain/wellKnownJwk");
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(200, { body: JwkSetSchema.parse(mixedJwks) }),
+      );
+    });
+
+    it("refetches the JWKS once the cache is an hour old", async ({
+      http,
+      platform,
+    }) => {
+      const ttl = 60 * 60 * 1000;
+      // Start well past any JWKS cached by earlier tests
+      const start = Date.now() + 1000 * ttl;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+      const rotatedJwks = {
+        keys: [{ ...mockPublicJwks.keys[0], kid: "rotated-key" }],
+      };
+
+      // The secret cache also reads the clock, so each jump refetches it
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      http
+        .url(mockConsumerConfig.wellKnownJwkUrl)
+        .get("/.well-known/jwks.json")
+        .reply(200, mockPublicJwks)
+        .reply(200, rotatedJwks);
+
+      const event = platform.gatewayEvent.get("/v1/well-known-jwks");
+      const context = platform.context();
+      const { JwkSetSchema } = await import("./schemas/domain/wellKnownJwk");
+
+      const first = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl - 1);
+      const cached = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl);
+      const refetched = await handler(event, context);
+
+      clock.mockRestore();
+
+      expect(cached).toStrictEqual(first);
+      expect(refetched).toStrictEqual(
+        platform.gatewayResult(200, { body: JwkSetSchema.parse(rotatedJwks) }),
+      );
+    });
+
+    it("keeps serving the cached JWKS when a refetch fails", async ({
+      http,
+      platform,
+    }) => {
+      const ttl = 60 * 60 * 1000;
+      // Start well past any JWKS cached by earlier tests
+      const start = Date.now() + 2000 * ttl;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+      // The secret cache also reads the clock, so each jump refetches it
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      stubConsumerConfig(http);
+      http
+        .url(mockConsumerConfig.wellKnownJwkUrl)
+        .get("/.well-known/jwks.json")
+        .reply(200, mockPublicJwks)
+        .reply(503)
+        .reply(503);
+
+      const event = platform.gatewayEvent.get("/v1/well-known-jwks");
+      const context = platform.context();
+
+      const first = await handler(event, context);
+
+      clock.mockReturnValue(start + ttl);
+      const duringOutage = await handler(event, context);
+
+      // The failed refetch isn't cached, so the next request tries again
+      clock.mockReturnValue(start + ttl + 1);
+      const stillDuringOutage = await handler(event, context);
+
+      clock.mockRestore();
+
+      const { JwkSetSchema } = await import("./schemas/domain/wellKnownJwk");
+
+      expect(first).toStrictEqual(
+        platform.gatewayResult(200, {
+          body: JwkSetSchema.parse(mockPublicJwks),
+        }),
+      );
+      expect(duringOutage).toStrictEqual(first);
+      expect(stillDuringOutage).toStrictEqual(first);
     });
   });
 

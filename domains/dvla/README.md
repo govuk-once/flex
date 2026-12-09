@@ -23,16 +23,17 @@ Alternatively, run `pnpm <command>` from within `domains/dvla/`.
 
 ### Handlers
 
-| Name                                                           | Access  | Description                                   | Code                                                     |
-| -------------------------------------------------------------- | ------- | --------------------------------------------- | -------------------------------------------------------- |
-| [`GET /v1/customer/licence`](#get-v1customerlicence)           | Public  | Get the user's driving licence                | [View](./src/handlers/v1/customer/licence/get.ts)        |
-| [`GET /v1/customer/vehicles`](#get-v1customervehicles)         | Public  | List the user's vehicles                      | [View](./src/handlers/v1/customer/vehicles/get.ts)       |
-| [`GET /v1/customer/vehicle/:id`](#get-v1customervehicleid)     | Public  | Get one of the user's vehicles                | [View](./src/handlers/v1/customer/vehicle/[id]/get.ts)   |
-| [`GET /v1/vehicle-enquiry/:reg`](#get-v1vehicle-enquiryreg)    | Public  | Look up a vehicle by registration number      | [View](./src/handlers/v1/vehicle-enquiry/[reg]/get.ts)   |
-| [`POST /v1/share-code`](#post-v1share-code)                    | Public  | Create a driving licence share code           | [View](./src/handlers/v1/share-code/post.ts)             |
-| [`POST /v1/share-code/:id/cancel`](#post-v1share-codeidcancel) | Public  | Cancel a share code                           | [View](./src/handlers/v1/share-code/[id]/cancel/post.ts) |
-| [`POST /v1/test-notification`](#post-v1test-notification)      | Public  | Ask DVLA to send the user a test notification | [View](./src/handlers/v1/test-notification/post.ts)      |
-| [`POST /v1/unlink`](#post-v1unlink-private)                    | Private | Unlink a user's DVLA account                  | [View](./src/handlers/v1/unlink/post.private.ts)         |
+| Name                                                             | Access  | Description                                   | Code                                                     |
+| ---------------------------------------------------------------- | ------- | --------------------------------------------- | -------------------------------------------------------- |
+| [`GET /v1/customer/licence`](#get-v1customerlicence)             | Public  | Get the user's driving licence                | [View](./src/handlers/v1/customer/licence/get.ts)        |
+| [`GET /v1/customer/vehicles`](#get-v1customervehicles)           | Public  | List the user's vehicles                      | [View](./src/handlers/v1/customer/vehicles/get.ts)       |
+| [`GET /v1/customer/vehicle/:id`](#get-v1customervehicleid)       | Public  | Get one of the user's vehicles                | [View](./src/handlers/v1/customer/vehicle/[id]/get.ts)   |
+| [`GET /v1/customer/payment-token`](#get-v1customerpayment-token) | Public  | Create a token for the DVLA payment flow      | [View](./src/handlers/v1/customer/payment-token/get.ts)  |
+| [`GET /v1/vehicle-enquiry/:reg`](#get-v1vehicle-enquiryreg)      | Public  | Look up a vehicle by registration number      | [View](./src/handlers/v1/vehicle-enquiry/[reg]/get.ts)   |
+| [`POST /v1/share-code`](#post-v1share-code)                      | Public  | Create a driving licence share code           | [View](./src/handlers/v1/share-code/post.ts)             |
+| [`POST /v1/share-code/:id/cancel`](#post-v1share-codeidcancel)   | Public  | Cancel a share code                           | [View](./src/handlers/v1/share-code/[id]/cancel/post.ts) |
+| [`POST /v1/test-notification`](#post-v1test-notification)        | Public  | Ask DVLA to send the user a test notification | [View](./src/handlers/v1/test-notification/post.ts)      |
+| [`POST /v1/unlink`](#post-v1unlink-private)                      | Private | Unlink a user's DVLA account                  | [View](./src/handlers/v1/unlink/post.private.ts)         |
 
 ### Request flow
 
@@ -98,6 +99,35 @@ Returns a single vehicle linked to the authenticated user.
 **Path parameters:** `id`, the DVLA vehicle ID.
 
 **Response:** `200 OK` with [`CustomerVehicleSchema`](./src/schemas/vehicle.ts).
+
+---
+
+## GET `/v1/customer/payment-token`
+
+Creates a short-lived token the app sends to the DVLA payment flow, so the vehicle's details never travel in plain text or in a reusable link. Implemented in [`src/services/payment-token.ts`](./src/services/payment-token.ts).
+
+**Query parameters:** `registrationNumber`, the vehicle's registration (see [`PaymentTokenQuerySchema`](./src/schemas/payment-token.ts)). The route looks it up in the user's vehicle list (`GET /v1/customer/vehicles` on the gateway), ignoring spaces and case. A registration that isn't on the user's account returns `404`. A missing or malformed registration, or any other query parameter, returns `400`. The registration is recorded in CloudFront access logs.
+
+**Response:** `200 OK` with [`PaymentTokenSchema`](./src/schemas/payment-token.ts).
+
+The lookup uses the user's linking ID, which proves the user owns the vehicle, and the registration in the token always comes from DVLA's record rather than from the request. The route then:
+
+1. Builds the claims: `linking_id`, `vrm`, `iat`, `exp` (120 seconds), `jti` and `nonce`.
+2. Signs them as an `ES256` (P-256) JWT with the payment token signing key.
+3. Encrypts the JWT as an `ECDH-ES+A256KW` / `A256GCM` JWE, using the first P-256 `use: "enc"` key in DVLA's JWKS. RSA keys in the JWKS are ignored, so the route uses no RSA keys at all.
+
+The `nonce` is an HMAC (from the payment token nonce key) of the linking ID, vehicle ID and DVLA's `taxedUntil` date. It's the same for every request about one vehicle until its tax changes, so DVLA can spot a repeat payment attempt. It's deliberately simple until DVLA confirm what they need: for a vehicle with no `taxedUntil` (untaxed or SORN) it repeats every time the vehicle is paid for.
+
+KMS failures return `500`. A JWKS that can't be fetched, or has no encryption key, returns `502`.
+
+**Keys.** The route uses KMS keys when the `paymentTokenSigningKey` and `paymentTokenNonceKey` ARNs are set. Those keys don't exist yet, and the platform only grants `kms:Decrypt`, so they aren't declared in `domain.config.ts`. Until they are:
+
+- **Personal and PR stages** use dev keys derived from a seed ([`payment-token-dev-keys.ts`](./src/services/payment-token-dev-keys.ts)). If DVLA's JWKS can't be fetched or has no encryption key, the token is encrypted to a dev key (`kid: flex-dev-encryption`) instead of returning `502`. The seed isn't secret, so these tokens protect nothing.
+- **Persistent environments** (`development`, `staging` and `production`) never use dev keys, and nor does a Lambda with no `FLEX_ENVIRONMENT`. Without the KMS keys the route returns `500`.
+
+**Feature flag.** The route is behind `paymentTokenEnabled`, which is on in `development` (personal and PR stages count as `development` for flags) and off in staging and production. While it's off, the route returns `404` before calling UDP, DVLA or KMS. Setting a `paymentTokenEnabled` environment variable to `true` or `false` on the Lambda overrides it. In practice the route only produces tokens on personal and PR stages until the KMS keys exist: `development` has the flag on but returns `500` without them.
+
+To read a token from your stage, run `pnpm payment-token:decrypt <token>` from the repository root. See [`.env.payment-token.example`](/.env.payment-token.example).
 
 ---
 

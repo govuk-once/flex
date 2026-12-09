@@ -7,7 +7,11 @@ import { createHandler } from "../gateway.config";
 import { JwkSetSchema } from "./schemas/domain/wellKnownJwk";
 import type { JwkSet } from "./schemas/remote/wellKnownJwk";
 
-let jwksCache: ApiResult<JwkSet> | undefined;
+/** Refetch periodically so a key DVLA rotate in is picked up by warm Lambdas */
+const JWKS_CACHE_TTL_MS = 60 * 60 * 1000;
+
+/** Only successful fetches are cached */
+let jwksCache: { result: ApiResult<JwkSet>; expiresAt: number } | undefined;
 let authCache: { result: ApiResult<unknown>; exp: number } | undefined;
 
 function getJwtExp(token: string): number | undefined {
@@ -121,13 +125,27 @@ const baseHandler = createHandler({
       });
     },
     "GET /v1/well-known-jwks": async ({ clients: { jwks } }) => {
-      if (jwksCache?.ok) return jwksCache;
+      if (jwksCache && jwksCache.expiresAt > Date.now()) {
+        return jwksCache.result;
+      }
 
       const result = await jwks.get("/.well-known/jwks.json", {
         schema: JwkSetSchema,
       });
 
-      if (result.ok) jwksCache = result;
+      if (result.ok) {
+        jwksCache = { result, expiresAt: Date.now() + JWKS_CACHE_TTL_MS };
+        return result;
+      }
+
+      // Keep serving the last good JWKS so a DVLA outage doesn't break callers
+      // once the cache expires. It's refetched on the next request.
+      if (jwksCache) {
+        logger.warn("Failed to refresh DVLA JWKS, using the cached copy", {
+          status: result.error.status,
+        });
+        return jwksCache.result;
+      }
 
       return result;
     },

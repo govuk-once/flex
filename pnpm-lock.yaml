@@ -266,6 +266,9 @@ importers:
 
   domains/dvla:
     dependencies:
+      '@aws-sdk/client-kms':
+        specifier: 3.1175.0
+        version: 3.1175.0
       '@flex/logging':
         specifier: workspace:*
         version: link:../../libs/logging
@@ -281,6 +284,9 @@ importers:
       http-status:
         specifier: 2.1.0
         version: 2.1.0
+      jose:
+        specifier: 6.2.18
+        version: 6.2.18
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -522,6 +528,9 @@ importers:
       '@flex/config':
         specifier: workspace:*
         version: link:../../libs/config
+      '@flex/dvla-service-gateway':
+        specifier: workspace:*
+        version: link:../../platform/domains/dvla
       '@flex/testing':
         specifier: workspace:*
         version: link:../../libs/testing
