@@ -1,4 +1,5 @@
 import { getSecret } from "@aws-lambda-powertools/parameters/secrets";
+import { addSecretValue } from "@flex/logging";
 import { it } from "@flex/testing";
 import { beforeEach, describe, expect, vi } from "vitest";
 
@@ -59,6 +60,61 @@ describe("JWKS Endpoint", () => {
       statusCode: 500,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: "Internal Server Error" }),
+    });
+  });
+
+  describe("log redaction", () => {
+    const privateMembers = {
+      d: "test-d",
+      p: "test-p",
+      q: "test-q",
+      dp: "test-dp",
+      dq: "test-dq",
+      qi: "test-qi",
+    };
+
+    it("registers only the private JWK members", async () => {
+      vi.mocked(getSecret).mockResolvedValue({
+        ...privateMembers,
+        alg: "RS256",
+        e: "AQAB",
+        kty: "RSA",
+        n: "test-n-value",
+        use: "sig",
+        kid: "test-kid",
+      } as never);
+
+      await handler();
+
+      expect(addSecretValue).toHaveBeenCalledExactlyOnceWith([
+        "test-d",
+        "test-p",
+        "test-q",
+        "test-dp",
+        "test-dq",
+        "test-qi",
+        undefined,
+      ]);
+    });
+
+    it("registers private members even when the secret fails schema validation", async () => {
+      vi.mocked(getSecret).mockResolvedValue(privateMembers as never);
+
+      const result = await handler();
+
+      expect(result).toMatchObject({ statusCode: 500 });
+      expect(addSecretValue).toHaveBeenCalledExactlyOnceWith(
+        expect.arrayContaining(Object.values(privateMembers)),
+      );
+    });
+
+    it("does not call register when secret fails schema validation", async () => {
+      vi.mocked(getSecret).mockResolvedValue("invalid shape");
+
+      const result = await handler();
+
+      expect(result).toMatchObject({ statusCode: 500 });
+      expect(addSecretValue).not.toHaveBeenCalled();
     });
   });
 });
