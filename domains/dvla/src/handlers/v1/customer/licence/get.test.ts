@@ -12,51 +12,131 @@ import { handler } from "./get";
 describe("GET /v1/customer/licence", () => {
   const endpoint = "/customer/licence";
 
-  it("returns 200 with the customer driving licence details", async ({
-    http,
-    sdk,
-  }) => {
-    const mockLicenceResponse = {
-      customerDrivingLicence: {
-        licenceType: "Full",
-        drivingLicenceNumber: "SMITH999999AB9YZ",
-        driverTitle: "Mr",
-        driverFirstNames: "JOHN",
-        driverLastName: "SMITH",
-        licenceStatus: "Valid",
+  const baseLicence = {
+    licenceType: "Full",
+    drivingLicenceNumber: "SMITH999999AB9YZ",
+    driverTitle: "Mr",
+    driverFirstNames: "JOHN",
+    driverLastName: "SMITH",
+    licenceStatus: "Valid",
+    entitlements: [
+      {
+        categoryCode: "B",
+        categoryType: "Full",
+        categoryStatus: "Valid",
+      },
+    ],
+  };
+
+  it.for([
+    {
+      scenario: "both status qualifier fields",
+      fields: {
+        statusQualifier: "Short period disqualification",
+        disqualifiedUntil: "2030-06-30",
+      },
+    },
+    {
+      scenario: "only the status qualifier",
+      fields: { statusQualifier: "Short period disqualification" },
+    },
+    {
+      scenario: "only the disqualified until date",
+      fields: { disqualifiedUntil: "2030-06-30" },
+    },
+    {
+      scenario: "neither status qualifier field",
+      fields: {},
+    },
+    {
+      scenario: "null status qualifier fields",
+      fields: { statusQualifier: null, disqualifiedUntil: null },
+    },
+    {
+      // Shape seen from DVLA's test environment: the end date has passed but
+      // the licence stays disqualified until the driver passes a test
+      scenario: "a disqualification until test passed with a past end date",
+      fields: {
+        licenceType: "Provisional",
+        licenceStatus: "Disqualified",
+        statusQualifier: "Until test passed",
+        disqualifiedUntil: "2006-07-14",
         entitlements: [
           {
             categoryCode: "B",
-            categoryType: "Full",
-            categoryStatus: "Valid",
+            categoryType: "Provisional",
+            categoryStatus: "Disqualified until Test Pass",
           },
         ],
       },
-    };
+    },
+  ])(
+    "returns 200 with the customer driving licence details when DVLA return $scenario",
+    async ({ fields }, { http, sdk }) => {
+      const mockLicenceResponse = {
+        customerDrivingLicence: { ...baseLicence, ...fields },
+      };
 
-    http
-      .domain("udp")
-      .get("/identity/dvla", { headers: { "User-Id": userId } })
-      .reply(200, serviceIdentityLink);
+      http
+        .domain("udp")
+        .get("/identity/dvla", { headers: { "User-Id": userId } })
+        .reply(200, serviceIdentityLink);
 
-    http.gateway("dvla").get("/authenticate").reply(200, session);
+      http.gateway("dvla").get("/authenticate").reply(200, session);
 
-    http
-      .gateway("dvla")
-      .get("/customer/licence", {
-        headers: { auth: token },
-        query: { linkingId },
-      })
-      .reply(200, mockLicenceResponse);
+      http
+        .gateway("dvla")
+        .get("/customer/licence", {
+          headers: { auth: token },
+          query: { linkingId },
+        })
+        .reply(200, mockLicenceResponse);
 
-    const result = await handler(
-      sdk.event.get(endpoint, { auth: userId }),
-      sdk.context(),
-    );
+      const result = await handler(
+        sdk.event.get(endpoint, { auth: userId }),
+        sdk.context(),
+      );
 
-    expect(result.statusCode).toBe(200);
-    expect(JSON.parse(result.body)).toStrictEqual(mockLicenceResponse);
-  });
+      expect(result.statusCode).toBe(200);
+      expect(JSON.parse(result.body)).toStrictEqual(mockLicenceResponse);
+    },
+  );
+
+  it.for([
+    {
+      scenario: "a status qualifier outside the DVLA spec",
+      fields: { statusQualifier: "Disqualified until Test Pass" },
+    },
+    {
+      scenario: "a disqualified until value that is not a date",
+      fields: { disqualifiedUntil: "30/06/2030" },
+    },
+  ])(
+    "returns 502 when DVLA return $scenario",
+    async ({ fields }, { http, sdk }) => {
+      http
+        .domain("udp")
+        .get("/identity/dvla", { headers: { "User-Id": userId } })
+        .reply(200, serviceIdentityLink);
+
+      http.gateway("dvla").get("/authenticate").reply(200, session);
+
+      http
+        .gateway("dvla")
+        .get("/customer/licence", {
+          headers: { auth: token },
+          query: { linkingId },
+        })
+        .reply(200, { customerDrivingLicence: { ...baseLicence, ...fields } });
+
+      const result = await handler(
+        sdk.event.get(endpoint, { auth: userId }),
+        sdk.context(),
+      );
+
+      expect(result.statusCode).toBe(502);
+    },
+  );
 
   it.for([
     {
@@ -185,6 +265,23 @@ describe("GET /v1/customer/licence", () => {
       },
       expectedProviderCode: "GUK-404-05",
       expectedMessage: "Resource not found",
+    },
+    {
+      reason: "cannot find the licence in the Drivers service (GUK-404-06)",
+      upstream: 404,
+      expected: 404,
+      upstreamBody: {
+        error: {
+          errors: [
+            {
+              code: "GUK-404-06",
+              title: "Driving licence not found in Drivers service",
+            },
+          ],
+        },
+      },
+      expectedProviderCode: "GUK-404-06",
+      expectedMessage: "Driving licence not found in Drivers service",
     },
   ])(
     "returns $expected with the DVLA provider code when the get customer licence integration $reason",
