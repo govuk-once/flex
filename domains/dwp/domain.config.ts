@@ -7,8 +7,12 @@ import {
   CAPIClaimsResponseSchema,
   CitizenPreferenceResponseSchema,
   CoreBioResponseSchema,
+  GuidResponseSchema,
+  JSAPSNotesResponseSchema,
+  NationalityResponseSchema,
   NinoResponseSchema,
   PaymentsQueryResponseSchema,
+  RelationshipResponseSchema,
   ResidencyResponseSchema,
 } from "./src/schemas";
 
@@ -110,6 +114,46 @@ export const { config, route, routeContext } = domain({
             integrations: [],
             resources: [],
             response: NinoResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/guid": {
+        GET: {
+          public: {
+            name: "guid",
+            integrations: [],
+            resources: [],
+            response: GuidResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/relationship": {
+        GET: {
+          public: {
+            name: "relationship",
+            integrations: [],
+            resources: [],
+            response: RelationshipResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/nationality": {
+        GET: {
+          public: {
+            name: "nationality",
+            integrations: [],
+            resources: [],
+            response: NationalityResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/jsaps-notes": {
+        GET: {
+          public: {
+            name: "jsaps-notes",
+            integrations: [],
+            resources: [],
+            response: JSAPSNotesResponseSchema,
           },
         },
       },
