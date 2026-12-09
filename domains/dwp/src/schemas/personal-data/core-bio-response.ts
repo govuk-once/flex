@@ -11,17 +11,6 @@ export const CustomerCoreDetails = z
 
 export const CoreBioResponseSchema = z
   .object({
-    statusCode: z
-      .string()
-      .min(3)
-      .regex(/^\d{3}$/)
-      .describe("Status code"),
-
-    status: z
-      .string()
-      .regex(/^[a-zA-Z]*$/)
-      .describe("Status text"),
-
     data: CustomerCoreDetails,
   })
   .describe("GovUK App DWP - A container for customers' basic details");

@@ -1,9 +1,9 @@
 import { domain } from "@flex/sdk";
-import { BankValidationSchema } from "@schemas/bank-validation-post";
 
 import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
+  BankValidationSchema,
   CAPIClaimsResponseSchema,
   CitizenPreferenceResponseSchema,
   CoreBioResponseSchema,

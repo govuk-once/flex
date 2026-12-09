@@ -1,8 +1,9 @@
-export { AwardAggregatorResponseSchema } from "./award-aggregator-response";
-export { AwardDetailsResponseSchema } from "./award-details-response";
-export { CAPIClaimsResponseSchema } from "./capi-claims-response";
-export { CitizenPreferenceResponseSchema } from "./citizen-preference-response";
-export { CoreBioResponseSchema } from "./core-bio-response";
-export { NinoResponseSchema } from "./nino-response";
-export { PaymentsQueryResponseSchema } from "./payments-query-response";
-export { ResidencyResponseSchema } from "./residency-response";
+export { AwardAggregatorResponseSchema } from "./payment-data/award-aggregator-response";
+export { AwardDetailsResponseSchema } from "./payment-data/award-details-response";
+export { BankValidationSchema } from "./payment-data/bank-validation-post";
+export { CAPIClaimsResponseSchema } from "./payment-data/capi-claims-response";
+export { PaymentsQueryResponseSchema } from "./payment-data/payments-query-response";
+export { CitizenPreferenceResponseSchema } from "./personal-data/citizen-preference-response";
+export { CoreBioResponseSchema } from "./personal-data/core-bio-response";
+export { NinoResponseSchema } from "./personal-data/nino-response";
+export { ResidencyResponseSchema } from "./personal-data/residency-response";

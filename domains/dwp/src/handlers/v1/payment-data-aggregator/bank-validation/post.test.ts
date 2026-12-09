@@ -1,5 +1,5 @@
 import { it, userId } from "@flex/testing";
-import { BankValidation } from "@schemas/bank-validation-post";
+import { BankValidation } from "@schemas/payment-data/bank-validation-post";
 import { describe, expect } from "vitest";
 
 import { handler } from "./post";

@@ -41,20 +41,7 @@ export const CAPIClaimDetails = z
 
 export const CAPIClaimsResponseSchema = z
   .object({
-    awardDetailsResponse: z.object({
-      statusCode: z
-        .string()
-        .min(3)
-        .regex(/^\d{3}$/)
-        .describe("Status code"),
-
-      status: z
-        .string()
-        .regex(/^[a-zA-Z]*$/)
-        .describe("Status text"),
-
-      data: z.array(CAPIClaimDetails),
-    }),
+    data: z.array(CAPIClaimDetails),
   })
   .describe(
     "GovUK App DWP - A get request to fetch the CAPI claims details for benefit lines.",

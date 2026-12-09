@@ -1,9 +1,7 @@
-import { ResidencyResponse } from "@schemas/residency-response";
+import { ResidencyResponse } from "@schemas/personal-data/residency-response";
 
 export function getTestData(): ResidencyResponse {
   return {
-    statusCode: "200",
-    status: "success",
     data: {
       address_line1: "53 Alexandra Hill",
       address_line2: "Cyncoed",
