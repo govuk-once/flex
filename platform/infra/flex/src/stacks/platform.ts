@@ -562,6 +562,7 @@ export class FlexPlatformStack extends BaseStack {
       this,
       "PlatformPermissionsBoundary",
       privateGateway,
+      { apiGatewayExecutionLogs: true },
     );
     PermissionsBoundary.of(this).apply(permissionsBoundary);
 

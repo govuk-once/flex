@@ -1,7 +1,7 @@
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { loadInfra } from "../../__tests__/load-infra";
+import { loadInfra, TEST_ACCOUNT } from "../../__tests__/load-infra";
 
 async function synthesise(stage = "staging") {
   const { SsmApp, ENV_KEYS } = await loadInfra(stage);
@@ -343,5 +343,59 @@ describe("FlexCoreStack credential alerting", () => {
   it("finds the alarm topic and its key", () => {
     expect(result.criticalTopicId).toBeDefined();
     expect(result.alarmTopicKeyId).toBeDefined();
+  });
+});
+
+describe("FlexCoreStack permissions boundary", () => {
+  let template: Template;
+
+  beforeAll(async () => {
+    template = Template.fromStack((await synthesise()).stack);
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("lets the stack's roles create API Gateway execution log groups and no others", () => {
+    const [boundary] = Object.values(
+      template.findResources("AWS::IAM::ManagedPolicy", {
+        Properties: {
+          PolicyDocument: {
+            Statement: Match.arrayWith([
+              Match.objectLike({ Sid: "AllowDvlaSecretRotation" }),
+            ]),
+          },
+        },
+      }),
+    ) as {
+      Properties: {
+        PolicyDocument: {
+          Statement: { Sid?: string; Action: string | string[] }[];
+        };
+      };
+    }[];
+
+    expect(
+      boundary?.Properties.PolicyDocument.Statement.filter(({ Action }) =>
+        [Action].flat().includes("logs:CreateLogGroup"),
+      ),
+    ).toEqual([
+      {
+        Sid: "AllowApiGatewayExecutionLogGroups",
+        Effect: "Allow",
+        Action: "logs:CreateLogGroup",
+        Resource: {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              { Ref: "AWS::Partition" },
+              `:logs:eu-west-2:${TEST_ACCOUNT}:log-group:API-Gateway-Execution-Logs_*`,
+            ],
+          ],
+        },
+      },
+    ]);
   });
 });
