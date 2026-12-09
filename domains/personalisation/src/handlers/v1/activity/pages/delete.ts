@@ -6,15 +6,21 @@ export const handler = route(
   async ({ auth, queryParams, integrations, logger }) => {
     const { all, ids } = queryParams;
 
-    if (all !== true && ids === undefined) {
+    let query: Record<string, string>;
+
+    if (all === true) {
+      query = { all: "true" };
+    } else if (ids === undefined) {
       throw new createHttpError.BadRequest(
         "Must provide either ids or all=true",
       );
+    } else {
+      query = { ids };
     }
 
     const result = await integrations.udpDeleteVisitedPages({
       headers: { "requesting-service-user-id": auth.userId },
-      query: all === true ? { all: "true" } : { ids: ids ?? "" },
+      query,
     });
 
     // Deleting something that is already gone is a success.

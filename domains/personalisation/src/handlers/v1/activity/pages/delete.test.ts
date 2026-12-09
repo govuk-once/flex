@@ -36,6 +36,26 @@ describe("DELETE /v1/activity/pages", () => {
     expect(result.statusCode).toBe(204);
   });
 
+  it("deletes all pages when both ids and all=true are provided", async ({
+    http,
+    sdk,
+  }) => {
+    http
+      .gateway("udp")
+      .delete(gatewayEndpoint, { headers, query: { all: "true" } })
+      .reply(204);
+
+    const result = await handler(
+      sdk.event.delete(endpoint, {
+        auth: userId,
+        query: { ids: "abcd1234", all: "true" },
+      }),
+      sdk.context(),
+    );
+
+    expect(result.statusCode).toBe(204);
+  });
+
   it.for<{ reason: string; query: Record<string, string> }>([
     { reason: "no ids or all flag are provided", query: {} },
     { reason: "ids is empty", query: { ids: "" } },
