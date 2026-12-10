@@ -1,9 +1,12 @@
-import { App, type CfnElement, Stack } from "aws-cdk-lib";
+import { App, ArnFormat, type CfnElement, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { MockIntegration, RestApi } from "aws-cdk-lib/aws-apigateway";
 import { describe, expect, it } from "vitest";
 
-import { createPermissionsBoundary } from "./createPermissionsBoundary";
+import {
+  apiGatewayExecutionLogGroupsArn,
+  createPermissionsBoundary,
+} from "./createPermissionsBoundary";
 
 interface PolicyStatementJson {
   Sid?: string;
@@ -20,13 +23,21 @@ interface PolicyResource {
   };
 }
 
-function synthesiseBoundary() {
+const LOG_GROUP_ACTIONS = [
+  "logs:CreateLogGroup",
+  "logs:PutRetentionPolicy",
+  "logs:DeleteRetentionPolicy",
+];
+
+function synthesiseBoundary(
+  options?: Parameters<typeof createPermissionsBoundary>[3],
+) {
   const app = new App();
   const stack = new Stack(app, "TestStack");
   const api = new RestApi(stack, "Api");
   api.root.addMethod("GET", new MockIntegration());
 
-  const policy = createPermissionsBoundary(stack, "Boundary", api);
+  const policy = createPermissionsBoundary(stack, "Boundary", api, options);
   const logicalId = stack.getLogicalId(policy.node.defaultChild as CfnElement);
   const boundary = Template.fromStack(stack).findResources(
     "AWS::IAM::ManagedPolicy",
@@ -37,7 +48,24 @@ function synthesiseBoundary() {
     privateApiArn: stack.resolve(
       api.arnForExecuteApi("*", "/*", "*"),
     ) as unknown,
+    executionLogGroupsArn: stack.resolve(
+      apiGatewayExecutionLogGroupsArn(stack),
+    ) as unknown,
+    logRetentionLogGroupArn: stack.resolve(
+      stack.formatArn({
+        service: "logs",
+        resource: "log-group",
+        resourceName: "/aws/lambda/*LogRetention*",
+        arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+      }),
+    ) as unknown,
   };
+}
+
+function logsStatements(statements: PolicyStatementJson[]) {
+  return statements.filter(({ Action }) =>
+    [Action].flat().some((action) => action.startsWith("logs:")),
+  );
 }
 
 describe("createPermissionsBoundary", () => {
@@ -92,6 +120,37 @@ describe("createPermissionsBoundary", () => {
             ["arn:", { Ref: "AWS::Partition" }, ":iam::*:role/*"],
           ],
         },
+      },
+    ]);
+  });
+
+  it("lets Lambda roles write logs but not create log groups or change retention", () => {
+    expect(logsStatements(statements)).toEqual([
+      {
+        Sid: "AllowLambdaBasicExecution",
+        Effect: "Allow",
+        Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        Resource: "*",
+      },
+    ]);
+  });
+});
+
+describe("createPermissionsBoundary with API Gateway execution logs", () => {
+  const { statements, executionLogGroupsArn, logRetentionLogGroupArn } =
+    synthesiseBoundary({ apiGatewayExecutionLogs: true });
+
+  it("allows creating log groups and setting retention on the execution and LogRetention log groups only", () => {
+    expect(
+      logsStatements(statements).filter(({ Action }) =>
+        [Action].flat().some((action) => LOG_GROUP_ACTIONS.includes(action)),
+      ),
+    ).toEqual([
+      {
+        Sid: "AllowApiGatewayExecutionLogGroups",
+        Effect: "Allow",
+        Action: LOG_GROUP_ACTIONS,
+        Resource: [executionLogGroupsArn, logRetentionLogGroupArn],
       },
     ]);
   });
