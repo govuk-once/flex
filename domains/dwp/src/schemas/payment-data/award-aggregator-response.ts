@@ -39,22 +39,9 @@ export const ClaimsDataSchema = z
 
 export const AwardAggregatorResponseSchema = z
   .object({
-    awardAggregatorResponse: z.object({
-      statusCode: z
-        .string()
-        .min(3)
-        .regex(/^\d{3}$/)
-        .describe("Status code"),
-
-      status: z
-        .string()
-        .regex(/^[a-zA-Z]*$/)
-        .describe("Status text"),
-
-      data: z
-        .array(ClaimsDataSchema)
-        .describe("Collection of claims types and their associated claims"),
-    }),
+    data: z
+      .array(ClaimsDataSchema)
+      .describe("Collection of claims types and their associated claims"),
   })
   .describe("GovUK App DWP - A get request to fetch Citizen's active awards.");
 

@@ -28,11 +28,16 @@ Alternatively, run `pnpm <command>` from within `domains/dwp/`.
 | [`GET /v1/payment-data-aggregator/award-details`](#get-v1awardDetails)          | Public | Retrieve detailed award data   | [View](./src/handlers/v1/payment-data-aggregator/award-details/get.ts)       |
 | [`GET /v1/payment-data-aggregator/payments-query`](#get-v1paymentsQuery)        | Public | Retrieve payments history      | [View](./src/handlers/v1/payment-data-aggregator/payments-query/get.ts)      |
 | [`GET /v1/payment-data-aggregator/capi-claims`](#get-v1capiClaims)              | Public | Retrieve capi claims details   | [View](./src/handlers/v1/payment-data-aggregator/capi-claims/get.ts)         |
+| [`POST /v1/payment-data-aggregator/bank-validation`](#post-v1bankValidation)    | Public | Send bank validation details   | [View](./src/handlers/v1/payment-data-aggregator/bank-validation/post.ts)    |
 |                                                                                 |        |                                |                                                                              |
 | [`GET /v1/personal-data-aggregator/citizen-preference`](#get-v1awardAggregator) | Public | Retrieve citizen preferences   | [View](./src/handlers/v1/personal-data-aggregator/citizen-preference/get.ts) |
 | [`GET /v1/personal-data-aggregator/core-bio`](#get-v1awardDetails)              | Public | Retrieve citizen basic details | [View](./src/handlers/v1/personal-data-aggregator/core-bio/get.ts)           |
 | [`GET /v1/personal-data-aggregator/nino`](#get-v1paymentsQuery)                 | Public | Retrieve nino details          | [View](./src/handlers/v1/personal-data-aggregator/nino/get.ts)               |
 | [`GET /v1/personal-data-aggregator/residency`](#get-v1capiClaims)               | Public | Retrieve residency details     | [View](./src/handlers/v1/personal-data-aggregator/residency/get.ts)          |
+| [`GET /v1/personal-data-aggregator/guid`](#get-v1guid)                          | Public | Retrieve guid                  | [View](./src/handlers/v1/personal-data-aggregator/guid/get.ts)               |
+| [`GET /v1/personal-data-aggregator/jsaps-notes`](#get-v1jsapsNotes)             | Public | Retrieve jsaps notes           | [View](./src/handlers/v1/personal-data-aggregator/jsap-notes/get.ts)         |
+| [`GET /v1/personal-data-aggregator/nationality`](#get-v1nationality)            | Public | Retrieve nationality           | [View](./src/handlers/v1/personal-data-aggregator/nationality/get.ts)        |
+| [`GET /v1/personal-data-aggregator/relationship`](#get-v1relationship)          | Public | Retrieve relationships         | [View](./src/handlers/v1/personal-data-aggregator/relationship/get.ts)       |
 
 ---
 
@@ -143,6 +148,62 @@ Retrieve nino details.
 ## GET `/v1/personal-data-aggregator/residency`
 
 Retrieve citizen residency details.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/guid`
+
+Retrieve citizen guid.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/jsaps-notes`
+
+Retrieve citizen jsaps notes.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/nationality`
+
+Retrieve citizen nationality.
+
+### Response
+
+```json
+{
+  "statusCode": 200,
+  "status": "success",
+  "data": {}
+}
+```
+
+## GET `/v1/personal-data-aggregator/relationship`
+
+Retrieve citizen relationships.
 
 ### Response
 

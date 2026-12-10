@@ -37,17 +37,7 @@ export const Payment = z
 
 export const PaymentsQueryResponseSchema = z
   .object({
-    paymentsQueryResponse: z.object({
-      statusCode: z
-        .string()
-        .min(3)
-        .regex(/^\d{3}$/)
-        .describe("Status code"),
-
-      status: z.string().optional().describe("Status text"),
-
-      data: z.array(Payment).describe("Container for the data"),
-    }),
+    data: z.array(Payment).describe("Container for the data"),
   })
   .describe(
     "GovUK App DWP - A get request to fetch the award details details for benefit lines.",

@@ -11,17 +11,6 @@ export const ResidencyDetails = z
 
 export const ResidencyResponseSchema = z
   .object({
-    statusCode: z
-      .string()
-      .min(3)
-      .regex(/^\d{3}$/)
-      .describe("Status code"),
-
-    status: z
-      .string()
-      .regex(/^[a-zA-Z]*$/)
-      .describe("Status text"),
-
     data: ResidencyDetails,
   })
   .describe("GovUK App DWP - A container for customers' basic details");
