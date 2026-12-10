@@ -243,6 +243,18 @@ describe("GET /v1/customer/licence", () => {
 
   it.for([
     {
+      reason: "cannot find the customer (GUK-404-02)",
+      upstream: 404,
+      expected: 404,
+      upstreamBody: {
+        error: {
+          errors: [{ code: "GUK-404-02", title: "Customer not found" }],
+        },
+      },
+      expectedProviderCode: "GUK-404-02",
+      expectedMessage: "Customer not found",
+    },
+    {
       reason: "cannot find the link (GUK-404-04)",
       upstream: 404,
       expected: 404,
