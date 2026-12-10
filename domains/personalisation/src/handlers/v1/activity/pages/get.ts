@@ -12,7 +12,7 @@ export const handler = route(
       const { status } = result.error;
 
       if (status === 404) {
-        logger.info("User not found when getting visited pages", { status });
+        logger.error("User not found when getting visited pages", { status });
         throw new createHttpError.NotFound("User not found");
       }
 
