@@ -1,5 +1,6 @@
 import { route } from "@domain";
 import { SearchTerm, UserSearches } from "@schemas/search";
+import { throwUdpWriteError } from "@services/udp";
 import createHttpError from "http-errors";
 
 export const handler = route(
@@ -56,23 +57,12 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
-      const { status } = postResult.error;
-
-      if (status === 409) {
-        logger.error("Delete rejected because a newer version already exists", {
-          status,
-          userId: userId,
-        });
-
-        throw new createHttpError.Conflict();
-      }
-
-      logger.error("Failed to delete specified user search", {
-        status,
-        userId,
+      throwUdpWriteError(postResult.error, {
+        userId: userId,
+        conflictMessage:
+          "Delete rejected because a newer version already exists",
+        failureMessage: "Failed to delete specified user search",
       });
-
-      throw new createHttpError.BadGateway();
     }
 
     return { status: 201 };

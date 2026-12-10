@@ -1,5 +1,6 @@
 import { route } from "@domain";
 import { SearchTerm, UserSearches } from "@schemas/search";
+import { throwUdpWriteError } from "@services/udp";
 import createHttpError from "http-errors";
 
 export const MAX_SEARCH_TERM_LENGTH = 100;
@@ -54,7 +55,6 @@ export const handler = route(
       MAX_SEARCH_TERMS,
     );
 
-    // Push on the new term
     limitedSearches.push(body);
 
     const newUserSearches: UserSearches = {
@@ -69,23 +69,12 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
-      const { status } = postResult.error;
-
-      if (status === 409) {
-        logger.error("Update rejected because a newer version already exists", {
-          status,
-          userId: auth.userId,
-        });
-
-        throw new createHttpError.Conflict();
-      }
-
-      logger.error("Failed to update user searches", {
-        status,
+      throwUdpWriteError(postResult.error, {
         userId: auth.userId,
+        conflictMessage:
+          "Update rejected because a newer version already exists",
+        failureMessage: "Failed to update user searches",
       });
-
-      throw new createHttpError.BadGateway();
     }
 
     return { status: 201 };
