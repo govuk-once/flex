@@ -21,10 +21,6 @@ export const handler = route(
       if (result.ok) {
         existingUserSearches = result.data;
       } else if (result.error.status === 404) {
-        logger.info("Existing search data not found, returning", {
-          userId: userId,
-        });
-
         return { status: 204 };
       } else {
         logger.error("Failed to get existing searches, not saving search", {
@@ -43,20 +39,9 @@ export const handler = route(
             searchTerm.term.toLowerCase() !== normalisedTermToRemove,
         );
       } else {
-        logger.info(
-          "Existing search data does not contain the specified search term, returning",
-          {
-            userId: userId,
-          },
-        );
-
         return { status: 200 };
       }
     } else {
-      logger.info("No valid term specified, returning", {
-        userId: userId,
-      });
-
       return { status: 201 };
     }
 

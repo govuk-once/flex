@@ -12,11 +12,6 @@ export const handler = route(
       const { status } = result.error;
 
       if (status === 404) {
-        logger.info("User not found, returning empty searches", {
-          status,
-          userId: auth.userId,
-        });
-
         return {
           status: 200,
           data: { searches: { selectedSearches: [] } },
