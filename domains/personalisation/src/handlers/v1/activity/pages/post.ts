@@ -21,7 +21,10 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error("Failed to add visited page", { status });
+      logger.error("Failed to add visited page", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }

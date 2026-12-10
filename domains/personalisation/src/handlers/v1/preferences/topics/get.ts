@@ -18,7 +18,10 @@ export const handler = route(
         };
       }
 
-      logger.error("Failed to get user topics", { status });
+      logger.error("Failed to get user topics", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }

@@ -12,11 +12,17 @@ export const handler = route(
       const { status } = result.error;
 
       if (status === 404) {
-        logger.error("User not found when getting visited pages", { status });
+        logger.error("User not found when getting visited pages", {
+          status,
+          userId: auth.userId,
+        });
         throw new createHttpError.NotFound("User not found");
       }
 
-      logger.error("Failed to get visited pages", { status });
+      logger.error("Failed to get visited pages", {
+        status,
+        userId: auth.userId,
+      });
       throw new createHttpError.BadGateway();
     }
 

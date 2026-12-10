@@ -12,6 +12,7 @@ export const handler = route(
       const status = 400;
       logger.error("Specified search is too long, not saving search", {
         status,
+        userId: auth.userId,
       });
 
       throw new createHttpError.BadRequest();
@@ -36,6 +37,7 @@ export const handler = route(
       } else {
         logger.error("Failed to get existing searches, not saving search", {
           status,
+          userId: auth.userId,
         });
 
         throw new createHttpError.BadGateway();
@@ -78,7 +80,10 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error("Failed to update user searches", { status });
+      logger.error("Failed to update user searches", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }

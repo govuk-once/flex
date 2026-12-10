@@ -67,7 +67,10 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error("Failed to delete specified user search", { status });
+      logger.error("Failed to delete specified user search", {
+        status,
+        userId,
+      });
 
       throw new createHttpError.BadGateway();
     }

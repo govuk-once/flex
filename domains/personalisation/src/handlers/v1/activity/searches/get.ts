@@ -18,7 +18,10 @@ export const handler = route(
         };
       }
 
-      logger.error("Failed to get user searches", { status });
+      logger.error("Failed to get user searches", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway(result.error.message);
     }

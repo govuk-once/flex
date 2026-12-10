@@ -21,7 +21,10 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error("Failed to update user topics", { status });
+      logger.error("Failed to update user topics", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }
