@@ -1,29 +1,21 @@
 import { route } from "@domain";
-import createHttpError from "http-errors";
+import { throwUdpWriteError } from "@services/udp";
 
 export const handler = route(
   "POST /v1/activity/pages",
-  async ({ auth, body, integrations, logger }) => {
+  async ({ auth, body, integrations }) => {
     const result = await integrations.udpAddVisitedPage({
       headers: { "requesting-service-user-id": auth.userId },
       body,
     });
 
     if (!result.ok) {
-      const { status } = result.error;
-
-      if (status === 409) {
-        logger.error("Update rejected because a newer version already exists", {
-          status,
-          userId: auth.userId,
-        });
-
-        throw new createHttpError.Conflict();
-      }
-
-      logger.error("Failed to add visited page", { status });
-
-      throw new createHttpError.BadGateway();
+      throwUdpWriteError(result.error, {
+        userId: auth.userId,
+        conflictMessage:
+          "Update rejected because a newer version already exists",
+        failureMessage: "Failed to add visited page",
+      });
     }
 
     return { status: 204 };

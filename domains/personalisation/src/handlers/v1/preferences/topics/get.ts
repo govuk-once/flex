@@ -12,23 +12,19 @@ export const handler = route(
       const { status } = result.error;
 
       if (status === 404) {
-        logger.info("User not found, returning empty topics", {
-          status,
-          userId: auth.userId,
-        });
-
         return {
           status: 200,
           data: { topics: { selectedTopics: [] } },
         };
       }
 
-      logger.error("Failed to get user topics", { status });
+      logger.error("Failed to get user topics", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }
-
-    logger.info("Successfully fetched topics", { data: result });
 
     return {
       status: 200,
