@@ -23,7 +23,8 @@ export const handler = route(
       } else if (result.error.status === 404) {
         return { status: 204 };
       } else {
-        logger.error("Failed to get existing searches, not saving search", {
+        logger.error("Failed to get existing searches, not deleting search", {
+          status: result.error.status,
           userId: userId,
         });
 
