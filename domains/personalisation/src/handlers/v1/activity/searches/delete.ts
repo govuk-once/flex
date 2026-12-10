@@ -25,12 +25,10 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error(
-        `Post of empty (deleted) collection returned error ${JSON.stringify(postResult.error)}`,
-        {
-          userId: auth.userId,
-        },
-      );
+      logger.error("Failed to delete all user searches", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway();
     }

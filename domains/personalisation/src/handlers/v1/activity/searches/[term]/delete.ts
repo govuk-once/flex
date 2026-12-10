@@ -55,7 +55,7 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
-      const { status, message, body } = postResult.error;
+      const { status } = postResult.error;
 
       if (status === 409) {
         logger.error("Delete rejected because a newer version already exists", {
@@ -66,10 +66,7 @@ export const handler = route(
         throw new createHttpError.Conflict();
       }
 
-      logger.error(
-        `Failed to delete specified user search (${message}), (${JSON.stringify(body)})`,
-        { status },
-      );
+      logger.error("Failed to delete specified user search", { status });
 
       throw new createHttpError.BadGateway();
     }
