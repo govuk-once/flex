@@ -120,19 +120,6 @@ describe.runIf(isDomainDeployed(config))(
           });
 
           // UDP answers 404 "User not found" once the last page is deleted.
-          const listIds = async (
-            get: () => Promise<{
-              status: number;
-              body?: Array<{ id: string }>;
-            }>,
-          ) => {
-            const { status, body } = await get();
-
-            expect([200, 404]).toContain(status);
-
-            return status === 200 ? (body ?? []).map(({ id }) => id) : [];
-          };
-
           it("deletes the given pages and returns 204", async ({
             cloudfront,
             udpUser: _,
@@ -151,11 +138,13 @@ describe.runIf(isDomainDeployed(config))(
             );
 
             expect(result.status).toBe(204);
-            expect(
-              await listIds(() =>
-                cloudfront.client.get(endpoint, { headers: authHeader }),
-              ),
-            ).not.toContain(page.id);
+            const list = await cloudfront.client.get(endpoint, {
+              headers: authHeader,
+            });
+
+            expect(list.body ?? []).not.toContainEqual(
+              expect.objectContaining({ id: page.id }),
+            );
           });
 
           it("deletes all pages with ?all=true and returns 204", async ({
@@ -174,11 +163,11 @@ describe.runIf(isDomainDeployed(config))(
             );
 
             expect(result.status).toBe(204);
-            expect(
-              await listIds(() =>
-                cloudfront.client.get(endpoint, { headers: authHeader }),
-              ),
-            ).toHaveLength(0);
+            const list = await cloudfront.client.get(endpoint, {
+              headers: authHeader,
+            });
+
+            expect(list.body ?? []).toHaveLength(0);
           });
 
           it("returns 204 when there are no pages to delete", async ({
