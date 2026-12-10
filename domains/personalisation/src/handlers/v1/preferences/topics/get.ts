@@ -28,8 +28,6 @@ export const handler = route(
       throw new createHttpError.BadGateway();
     }
 
-    logger.info("Successfully fetched topics", { data: result });
-
     return {
       status: 200,
       data: result.data,

@@ -90,8 +90,6 @@ export const handler = route(
       throw new createHttpError.BadGateway();
     }
 
-    logger.info("Successfully updated searches");
-
     return { status: 201 };
   },
 );

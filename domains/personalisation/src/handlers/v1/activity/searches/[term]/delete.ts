@@ -89,8 +89,6 @@ export const handler = route(
       throw new createHttpError.BadGateway();
     }
 
-    logger.info("Successfully deleted search");
-
     return { status: 201 };
   },
 );

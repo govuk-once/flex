@@ -26,8 +26,6 @@ export const handler = route(
       throw new createHttpError.BadGateway();
     }
 
-    logger.info("Successfully updated topics", { data: result.data });
-
     return { status: 204 };
   },
 );
