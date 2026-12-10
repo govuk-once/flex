@@ -66,7 +66,7 @@ function addVpcLoopback80(prefix: string, nacl: NetworkAcl, vpc: Vpc) {
   });
 }
 
-function allowEphemeralReturn200to300(prefix: string, nacl: NetworkAcl) {
+function allowEphemeralReturn200(prefix: string, nacl: NetworkAcl) {
   nacl.addEntry(`${prefix}AllowInboundEphemeralReturn`, {
     ruleNumber: 200,
     cidr: AclCidr.anyIpv4(),
@@ -74,21 +74,13 @@ function allowEphemeralReturn200to300(prefix: string, nacl: NetworkAcl) {
     direction: TrafficDirection.INGRESS,
     ruleAction: Action.ALLOW,
   });
-
-  nacl.addEntry(`${prefix}AllowInboundEphemeralReturnUdp`, {
-    ruleNumber: 210,
-    cidr: AclCidr.anyIpv4(),
-    traffic: AclTraffic.udpPortRange(1024, 65535),
-    direction: TrafficDirection.INGRESS,
-    ruleAction: Action.ALLOW,
-  });
 }
 
-function allowAllOutbound32000(prefix: string, nacl: NetworkAcl) {
-  nacl.addEntry(`${prefix}AllowAllOutbound`, {
-    ruleNumber: 32000,
+function allowHttpsOutbound100(prefix: string, nacl: NetworkAcl) {
+  nacl.addEntry(`${prefix}AllowOutboundHttps`, {
+    ruleNumber: 100,
     cidr: AclCidr.anyIpv4(),
-    traffic: AclTraffic.allTraffic(),
+    traffic: AclTraffic.tcpPort(443),
     direction: TrafficDirection.EGRESS,
     ruleAction: Action.ALLOW,
   });
@@ -104,8 +96,8 @@ function applyPublicRules(scope: Construct, vpc: Vpc) {
 
   addVpcLoopback80(prefix, publicNacl, vpc);
   addInboundDenies90to100(prefix, publicNacl);
-  allowEphemeralReturn200to300(prefix, publicNacl);
-  allowAllOutbound32000(prefix, publicNacl);
+  allowEphemeralReturn200(prefix, publicNacl);
+  allowHttpsOutbound100(prefix, publicNacl);
 }
 
 function applyPrivateEgressRules(scope: Construct, vpc: Vpc) {
@@ -118,8 +110,8 @@ function applyPrivateEgressRules(scope: Construct, vpc: Vpc) {
 
   addVpcLoopback80(prefix, privateEgressNacl, vpc);
   addInboundDenies90to100(prefix, privateEgressNacl);
-  allowEphemeralReturn200to300(prefix, privateEgressNacl);
-  allowAllOutbound32000(prefix, privateEgressNacl);
+  allowEphemeralReturn200(prefix, privateEgressNacl);
+  allowHttpsOutbound100(prefix, privateEgressNacl);
 }
 
 function applyPrivateIsolatedRules(scope: Construct, vpc: Vpc) {

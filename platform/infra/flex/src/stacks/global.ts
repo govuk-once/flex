@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { Environment, findProjectRoot, getEnvConfig } from "@flex/utils";
@@ -44,14 +43,15 @@ import { CfnWebACL } from "aws-cdk-lib/aws-wafv2";
 import { Construct } from "constructs";
 
 import { BaseStack } from "../base";
-import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { createAlarmRelay } from "../constructs/alarms/alarm-relay";
 import { CertificateAlarms } from "../constructs/alarms/certificate";
 import { CloudFrontAlarms } from "../constructs/alarms/cloudfront";
 import { CloudFrontFunctionAlarms } from "../constructs/alarms/cloudfront-function";
 import { createIamChangeAlerts } from "../constructs/alarms/iam-change-alerts";
 import { createKeyChangeAlerts } from "../constructs/alarms/key-change-alerts";
+import { LogVolumeAlarms } from "../constructs/alarms/log-volume";
 import { createRelayHealthAction } from "../constructs/alarms/relay-health";
 import { ShieldAlarms } from "../constructs/alarms/shield";
 import { AlarmActionProps } from "../constructs/alarms/types";
@@ -60,9 +60,11 @@ import { FlexCloudfrontFunction } from "../constructs/cloudfront/flex-cloudfront
 import { FlexResponseHeadersPolicy } from "../constructs/cloudfront/flex-response-headers-policy";
 import { createLogGroupKey } from "../constructs/kms/log-group-key";
 import { AccessLogBucket } from "../constructs/s3/AccessLogBucket";
+import { WafRequestLogging } from "../constructs/waf/WafRequestLogging";
 import { ENV_KEYS, PLATFORM_KEYS, STAGE_KEYS } from "../ssm-keys";
 import { applyCheckovSkip } from "../utils/applyCheckovSkip";
 import { getPlatformEntry } from "../utils/getEntry";
+import { hasGeneratedSpecs } from "../utils/openapi-specs";
 
 interface DomainNames {
   domainName: string;
@@ -123,7 +125,6 @@ export class FlexGlobalStack extends BaseStack {
             : undefined,
       }),
       criticalTopic: criticalRelay,
-      alarmTopicKey,
     };
   }
 
@@ -163,7 +164,11 @@ export class FlexGlobalStack extends BaseStack {
     return { restApi };
   }
 
-  #createCloudfrontWebAcl({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
+  #createCloudfrontWebAcl({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const e2eBypassSecret = new Secret(this, "E2EBypassSecret", {
       secretName: `/${stage}/flex-secret/waf/e2e-bypass`,
       generateSecretString: {
@@ -313,6 +318,13 @@ export class FlexGlobalStack extends BaseStack {
       ],
     });
 
+    if (persistent) {
+      new WafRequestLogging(this, "CloudFrontWafRequestLogging", {
+        webAcl,
+        bucketNameSuffix: `flex-${stage}-cloudfront`,
+      });
+    }
+
     new WafAlarms(this, "CloudFrontWafAlarms", {
       alarmNamePrefix: `${stage}-cloudfront-waf`,
       webAclScope: "CLOUDFRONT",
@@ -459,7 +471,12 @@ export class FlexGlobalStack extends BaseStack {
     cfnDistribution.overrideLogicalId("CloudfrontDistributionD69C1995");
     const cfnMonitoringSubscription = distribution.node.findChild(
       "MonitoringSubscription",
-    ) as CfnMonitoringSubscription;
+    );
+    if (!(cfnMonitoringSubscription instanceof CfnMonitoringSubscription)) {
+      throw new TypeError(
+        "Expected the distribution's MonitoringSubscription child to be a CfnMonitoringSubscription",
+      );
+    }
     cfnMonitoringSubscription.overrideLogicalId(
       "CloudfrontDistributionMonitoringSubscription4785C264",
     );
@@ -583,7 +600,9 @@ export class FlexGlobalStack extends BaseStack {
       versioned: true,
       lifecycleRules: [
         {
-          prefix: "docs/specs/",
+          // Specs and the docs UI are published straight under docs/, and
+          // pruning leaves removed specs behind as noncurrent versions
+          prefix: "docs/",
           noncurrentVersionExpiration: Duration.days(30),
         },
       ],
@@ -599,17 +618,22 @@ export class FlexGlobalStack extends BaseStack {
     distribution: Distribution;
   }) {
     const specsFolder = `${findProjectRoot()}/dist/openapi/current`;
-    mkdirSync(specsFolder, { recursive: true });
+    // Pruning deletes anything under docs/ that is not in the sources, so a
+    // removed domain's spec stops being served and stops showing as removed
+    // in the OpenAPI breaking change check. Without generated specs (e.g. a
+    // synth or deploy that skipped `pnpm openapi:generate`) only the UI is
+    // uploaded and nothing is pruned, so the published specs are left alone
+    const withSpecs = hasGeneratedSpecs(specsFolder);
     const docsDeployment = new BucketDeployment(this, "DocsUi", {
       sources: [
         Source.asset(path.join(import.meta.dirname, "../docs")),
-        Source.asset(specsFolder),
+        ...(withSpecs ? [Source.asset(specsFolder)] : []),
       ],
       destinationBucket: bucket,
       destinationKeyPrefix: "docs/",
       distribution,
       distributionPaths: ["/docs/*"],
-      prune: false,
+      prune: withSpecs,
     });
     applyCheckovSkip(
       docsDeployment.handlerRole.node.findChild("DefaultPolicy"),
@@ -647,18 +671,20 @@ export class FlexGlobalStack extends BaseStack {
       criticalAlarmNameSuffix,
       warningAction,
       criticalTopic,
-      alarmTopicKey,
     } = alarmActions;
 
     if (persistent) {
       createIamChangeAlerts(this, {
         criticalTopic,
-        alarmTopicKey,
         warningAction,
       });
       createKeyChangeAlerts(this, {
         criticalTopic,
-        alarmTopicKey,
+        warningAction,
+      });
+      new LogVolumeAlarms(this, "LogVolumeAlarms", {
+        alarmNamePrefix: `${stage}-log-volume`,
+        criticalAction,
         warningAction,
       });
     }
@@ -673,9 +699,8 @@ export class FlexGlobalStack extends BaseStack {
 
     const { restApi } = this.#getPublicRestApi();
 
-    const { e2eBypassSecret, webAcl } = this.#createCloudfrontWebAcl(
-      alarmActions,
-    );
+    const { e2eBypassSecret, webAcl } =
+      this.#createCloudfrontWebAcl(alarmActions);
 
     const secretHeaderArn = this.import(
       STAGE_KEYS.WafCfSecretHeaderArn,

@@ -1,0 +1,31 @@
+import { config } from "@domain";
+import { isDomainDeployed, isRouteDeployed } from "@flex/sdk";
+import { it } from "@flex/testing/e2e";
+import { describe, expect } from "vitest";
+
+describe.runIf(isDomainDeployed(config))("DWP domain: payments", () => {
+  describe.runIf(
+    isRouteDeployed(config, "GET /v1/payment-data-aggregator/award-aggregator"),
+  )("GET", () => {
+    const endpoint = "/v1/payment-data-aggregator/award-aggregator";
+
+    // TODO: Skipped while fixing environment
+    it.skip("get returns 200 with found aggregated awards", async ({
+      cloudfront,
+      authHeader,
+    }) => {
+      const result = await cloudfront.client.get(endpoint, {
+        headers: authHeader,
+      });
+
+      expect(result.status).toBe(200);
+      expect(result.body).toBeDefined();
+    });
+
+    it("get returns 401 when no auth is provided", async ({ cloudfront }) => {
+      const result = await cloudfront.client.get(endpoint, {});
+
+      expect(result.status).toBe(401);
+    });
+  });
+});

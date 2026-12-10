@@ -13,6 +13,7 @@ import { BaseStack } from "../../base";
 import { CRITICAL_ALARM_ANNOTATION } from "../../constructs/alarms/alarm-annotations";
 import { createIamChangeAlerts } from "../../constructs/alarms/iam-change-alerts";
 import { createKeyChangeAlerts } from "../../constructs/alarms/key-change-alerts";
+import { LogVolumeAlarms } from "../../constructs/alarms/log-volume";
 import {
   relayHealthKeyAlias,
   relayHealthTopicName,
@@ -93,19 +94,22 @@ export class FlexCoreStack extends BaseStack {
 
     createSecretRotationFailureAlert(this, {
       criticalTopic,
-      alarmTopicKey,
       warningAction,
     });
 
     createIamChangeAlerts(this, {
       criticalTopic,
-      alarmTopicKey,
       warningAction,
     });
 
     createKeyChangeAlerts(this, {
       criticalTopic,
-      alarmTopicKey,
+      warningAction,
+    });
+
+    new LogVolumeAlarms(this, "LogVolumeAlarms", {
+      alarmNamePrefix: `${stage}-log-volume`,
+      criticalAction,
       warningAction,
     });
 

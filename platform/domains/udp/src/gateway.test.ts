@@ -1,5 +1,5 @@
 import type { HttpFixture } from "@flex/testing";
-import { it } from "@flex/testing";
+import { it, timestamp } from "@flex/testing";
 import { describe, expect, vi } from "vitest";
 
 import { handler } from "./gateway";
@@ -41,6 +41,7 @@ const mockConsumerConfig = {
   region: "eu-west-2",
   externalId: "test-external-id",
 };
+const mockNow = new Date(timestamp);
 const mockHeaders = {
   apiKey: { "x-api-key": mockConsumerConfig.apiKey }, // pragma: allowlist secret
   withServiceUserId: (requestingServiceUserId: string) => ({
@@ -48,6 +49,12 @@ const mockHeaders = {
     "requesting-service": "app",
     "requesting-service-user-id": requestingServiceUserId,
   }),
+  withServiceUserIdRequestedAt: {
+    "x-api-key": mockConsumerConfig.apiKey,
+    "requesting-service": "app",
+    "requesting-service-user-id": mockRequestingServiceUserId,
+    "requested-at": mockNow.toISOString(),
+  },
 };
 const mockUpstreamGroups = {
   data: {
@@ -78,6 +85,21 @@ const mockSearchesEmpty = { searches: { selectedSearches: [] } };
 const mockUpstreamSearches = { data: mockSearches };
 const mockUpstreamSearchesEmpty = { data: mockSearchesEmpty };
 
+const mockPages = [
+  {
+    id: "abcd1234",
+    title: "Page title",
+    date: 1760000000,
+    url: "https://www.gov.uk/page-one",
+  },
+  {
+    id: "dcba4321",
+    title: "Another page",
+    date: 1760000100,
+    url: "https://www.gov.uk/page-two",
+  },
+];
+
 const mockTopics = {
   topics: {
     selectedTopics: [
@@ -89,6 +111,17 @@ const mockTopics = {
 const mockUpstreamTopics = { data: mockTopics };
 const mockTopicsEmpty = { topics: { selectedTopics: [] } };
 const mockUpstreamTopicsEmpty = { data: mockTopicsEmpty };
+
+const useFixedDate = () => {
+  it.beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(mockNow);
+
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+};
 
 const stubConsumerConfig = (http: HttpFixture) =>
   http
@@ -283,18 +316,14 @@ describe("UDP Service Gateway", () => {
   });
 
   describe("POST /v1/identity/:serviceName/:identifier", () => {
-    const now = new Date("2026-08-13T00:00:00.000Z");
+    useFixedDate();
+
     const sixtyDaysInSeconds = 60 * 24 * 60 * 60;
-    const mockExpiresAt = Math.floor(now.getTime() / 1000) + sixtyDaysInSeconds;
+    const mockExpiresAt =
+      Math.floor(mockNow.getTime() / 1000) + sixtyDaysInSeconds;
 
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
-      vi.useFakeTimers();
-      vi.setSystemTime(now);
-
-      return () => {
-        vi.useRealTimers();
-      };
     });
 
     it("links the service identity for the requesting user", async ({
@@ -322,6 +351,8 @@ describe("UDP Service Gateway", () => {
   });
 
   describe("POST /v1/notifications", () => {
+    useFixedDate();
+
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
     });
@@ -333,7 +364,7 @@ describe("UDP Service Gateway", () => {
       http
         .url(mockConsumerConfig.apiUrl)
         .post("/v1/notifications", {
-          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: {
             data: { consentStatus: "accepted" },
             requestingServiceUserId: mockRequestingServiceUserId,
@@ -353,6 +384,38 @@ describe("UDP Service Gateway", () => {
 
       expect(result).toStrictEqual(
         platform.gatewayResult(200, { body: mockNotifications }),
+      );
+    });
+
+    it("returns 409 when upstream reports a conflict", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/notifications", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: {
+            data: { consentStatus: "accepted" },
+            requestingServiceUserId: mockRequestingServiceUserId,
+          },
+        })
+        .reply(409);
+
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/notifications", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: { consentStatus: "accepted" },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(409, {
+          body: { message: "Conflict" },
+        }),
       );
     });
   });
@@ -439,7 +502,7 @@ describe("UDP Service Gateway", () => {
     });
   });
 
-  describe("GET /v1/topics", () => {
+  describe("GET /v1/personalisation/preferences/topics", () => {
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
     });
@@ -450,13 +513,13 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .get("/v1/topics", {
+        .get("/v1/personalisation/preferences/topics", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
         .reply(200, mockUpstreamTopics);
 
       const result = await handler(
-        platform.gatewayEvent.get("/v1/topics", {
+        platform.gatewayEvent.get("/v1/personalisation/preferences/topics", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -475,13 +538,13 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .get("/v1/topics", {
+        .get("/v1/personalisation/preferences/topics", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
         .reply(200, mockUpstreamTopicsEmpty);
 
       const result = await handler(
-        platform.gatewayEvent.get("/v1/topics", {
+        platform.gatewayEvent.get("/v1/personalisation/preferences/topics", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -495,21 +558,11 @@ describe("UDP Service Gateway", () => {
     });
   });
 
-  describe("POST /v1/topics", () => {
-    const now = new Date("2026-09-14T12:00:00.000Z");
-    const mockHeadersRequestedAt = {
-      ...mockHeaders.withServiceUserId(mockRequestingServiceUserId),
-      "requested-at": now.toISOString(),
-    };
+  describe("POST /v1/personalisation/preferences/topics", () => {
+    useFixedDate();
 
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(now);
-    });
-
-    it.afterEach(() => {
-      vi.useRealTimers();
     });
 
     it("returns updated selectedTopics for the requesting user", async ({
@@ -518,14 +571,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/topics", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/preferences/topics", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockTopics },
         })
         .reply(200, mockUpstreamTopics);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/topics", {
+        platform.gatewayEvent.post("/v1/personalisation/preferences/topics", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -545,14 +598,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/topics", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/preferences/topics", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockTopicsEmpty },
         })
         .reply(200, mockUpstreamTopicsEmpty);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/topics", {
+        platform.gatewayEvent.post("/v1/personalisation/preferences/topics", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -572,14 +625,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/topics", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/preferences/topics", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockTopics },
         })
         .reply(409);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/topics", {
+        platform.gatewayEvent.post("/v1/personalisation/preferences/topics", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -629,6 +682,8 @@ describe("UDP Service Gateway", () => {
   });
 
   describe("POST /v1/groups", () => {
+    useFixedDate();
+
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
     });
@@ -646,7 +701,7 @@ describe("UDP Service Gateway", () => {
       http
         .url(mockConsumerConfig.apiUrl)
         .post("/v1/groups", {
-          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: {
             data: {
               groups: mockGroupsBody,
@@ -670,9 +725,43 @@ describe("UDP Service Gateway", () => {
         platform.gatewayResult(200, { body: mockGroupsBody }),
       );
     });
+
+    it("returns 409 when upstream reports a conflict", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/groups", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: {
+            data: {
+              groups: mockGroupsBody,
+            },
+            requestingServiceUserId: mockRequestingServiceUserId,
+          },
+        })
+        .reply(409);
+
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/groups", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: mockGroupsBody,
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(409, {
+          body: { message: "Conflict" },
+        }),
+      );
+    });
   });
 
-  describe("GET /v1/activity/searches", () => {
+  describe("GET /v1/personalisation/activity/searches", () => {
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
     });
@@ -683,13 +772,13 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .get("/v1/activity/searches", {
+        .get("/v1/personalisation/activity/searches", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
         .reply(200, mockUpstreamSearches);
 
       const result = await handler(
-        platform.gatewayEvent.get("/v1/activity/searches", {
+        platform.gatewayEvent.get("/v1/personalisation/activity/searches", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -708,13 +797,13 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .get("/v1/activity/searches", {
+        .get("/v1/personalisation/activity/searches", {
           headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
         })
         .reply(200, mockUpstreamSearchesEmpty);
 
       const result = await handler(
-        platform.gatewayEvent.get("/v1/activity/searches", {
+        platform.gatewayEvent.get("/v1/personalisation/activity/searches", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -728,21 +817,11 @@ describe("UDP Service Gateway", () => {
     });
   });
 
-  describe("POST /v1/activity/searches", () => {
-    const now = new Date("2026-09-14T12:00:00.000Z");
-    const mockHeadersRequestedAt = {
-      ...mockHeaders.withServiceUserId(mockRequestingServiceUserId),
-      "requested-at": now.toISOString(),
-    };
+  describe("POST /v1/personalisation/activity/searches", () => {
+    useFixedDate();
 
     it.beforeEach(({ http }) => {
       stubConsumerConfig(http);
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(now);
-    });
-
-    it.afterEach(() => {
-      vi.useRealTimers();
     });
 
     it("updates to selectedSearches for the requesting user", async ({
@@ -751,14 +830,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/activity/searches", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/activity/searches", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockSearches },
         })
         .reply(200, mockUpstreamSearches);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/activity/searches", {
+        platform.gatewayEvent.post("/v1/personalisation/activity/searches", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -778,14 +857,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/activity/searches", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/activity/searches", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockSearchesEmpty },
         })
         .reply(200, mockUpstreamSearchesEmpty);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/activity/searches", {
+        platform.gatewayEvent.post("/v1/personalisation/activity/searches", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -805,14 +884,14 @@ describe("UDP Service Gateway", () => {
     }) => {
       http
         .url(mockConsumerConfig.apiUrl)
-        .post("/v1/activity/searches", {
-          headers: mockHeadersRequestedAt,
+        .post("/v1/personalisation/activity/searches", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
           body: { data: mockSearchesEmpty },
         })
         .reply(409);
 
       const result = await handler(
-        platform.gatewayEvent.post("/v1/activity/searches", {
+        platform.gatewayEvent.post("/v1/personalisation/activity/searches", {
           headers: {
             "requesting-service-user-id": mockRequestingServiceUserId,
           },
@@ -826,6 +905,154 @@ describe("UDP Service Gateway", () => {
           body: { message: "Conflict" },
         }),
       );
+    });
+  });
+
+  describe("GET /v1/personalisation/activity/pages", () => {
+    it.beforeEach(({ http }) => {
+      stubConsumerConfig(http);
+    });
+
+    it("returns the visited pages for the requesting user", async ({
+      http,
+      platform,
+    }) => {
+      const [mockPage] = mockPages;
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .get("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+        })
+        .reply(200, {
+          data: mockPage,
+          last_updated: "2026-12-01T11:11:28.952Z",
+        });
+
+      const result = await handler(
+        platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(200, { body: [mockPage] }),
+      );
+    });
+
+    it("returns 404 when UDP does not know the user", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .get("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserId(mockRequestingServiceUserId),
+        })
+        .reply(404, { key: "value" });
+
+      const result = await handler(
+        platform.gatewayEvent.get("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(404, {
+          body: { message: "Not Found", error: { key: "value" } },
+        }),
+      );
+    });
+  });
+
+  describe("POST /v1/personalisation/activity/pages", () => {
+    useFixedDate();
+
+    const [mockPage] = mockPages;
+
+    it.beforeEach(({ http }) => {
+      stubConsumerConfig(http);
+    });
+
+    it("stores a visited page for the requesting user", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: mockPage },
+        })
+        .reply(200);
+
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: mockPage,
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(platform.gatewayResult(200));
+    });
+
+    it("returns 409 when upstream reports a conflict", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/activity/pages", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: mockPage },
+        })
+        .reply(409);
+
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: mockPage,
+        }),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(409, {
+          body: { message: "Conflict" },
+        }),
+      );
+    });
+  });
+
+  describe("POST /v1/personalisation/activity/pages validation", () => {
+    const [mockPage] = mockPages;
+
+    it.for([
+      { reason: "url is invalid", page: { ...mockPage, url: "not-a-url" } },
+      { reason: "date is not an integer", page: { ...mockPage, date: 1.5 } },
+      { reason: "id is missing", page: { ...mockPage, id: undefined } },
+    ])("returns 400 when $reason", async ({ page }, { platform }) => {
+      const result = await handler(
+        platform.gatewayEvent.post("/v1/personalisation/activity/pages", {
+          headers: {
+            "requesting-service-user-id": mockRequestingServiceUserId,
+          },
+          body: page,
+        }),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 400 });
     });
   });
 });

@@ -9,6 +9,12 @@ export const e2eEnvSchema = z.object({
   JWT: z.object({
     VALID: z.string(),
     INVALID: z.string(),
+    UNKNOWN_USER: z
+      .string()
+      .optional()
+      .describe(
+        "Valid token for a user that has never been registered in UDP. Only available for stubbed auth (not staging/production)",
+      ),
   }),
   E2E_BYPASS_TOKEN: z
     .string()

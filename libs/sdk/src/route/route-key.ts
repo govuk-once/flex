@@ -34,5 +34,5 @@ export function extractRouteKeySegments(routeKey: string): RouteKeySegments {
 }
 
 export function stripRouteKeyGatewayIdentifier(route: string) {
-  return route.replace(/\s+\[private\]$/, "");
+  return route.replace(/(?<!\s)\s+\[private\]$/, "");
 }

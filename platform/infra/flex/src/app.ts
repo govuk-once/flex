@@ -3,6 +3,11 @@ import { Aspects } from "aws-cdk-lib";
 
 import { EncryptLogGroups } from "./aspects/encrypt-log-groups";
 import { EnforceS3Https } from "./aspects/enforce-s3-https";
+import {
+  DestroyEphemeralKeys,
+  DestroyEphemeralLogGroups,
+  OmitEphemeralAlarms,
+} from "./aspects/ephemeral-stage";
 import { SsmApp } from "./base";
 import { ENV_KEYS, PLATFORM_KEYS } from "./ssm-keys";
 import { FlexCloudWatchDashboardsStack } from "./stacks/cloudwatch-dashboards";
@@ -27,6 +32,15 @@ const { env, persistent, stage } = getEnvConfig();
 const app = new SsmApp();
 Aspects.of(app).add(new EnforceS3Https());
 Aspects.of(app).add(new EncryptLogGroups());
+
+if (!persistent) {
+  Aspects.of(app).add(new DestroyEphemeralKeys());
+  Aspects.of(app).add(new DestroyEphemeralLogGroups());
+  // Set DEPLOY_ALARMS=true to keep alarms in a personal stage
+  if (process.env.DEPLOY_ALARMS !== "true") {
+    Aspects.of(app).add(new OmitEphemeralAlarms());
+  }
+}
 
 const region = "eu-west-2";
 
@@ -53,6 +67,9 @@ const externalExports = [
   ENV_KEYS.MonitoringSlackWorkspaceId,
   ENV_KEYS.MonitoringSlackChannelId,
   ENV_KEYS.MonitoringCriticalSlackChannelId,
+  ...(env === Environment.production
+    ? [ENV_KEYS.MonitoringConnectCriticalSlackChannelId]
+    : []),
   // Release Slack notifications only exist in the development environment
   ...(env === Environment.development ? [ENV_KEYS.ReleaseSlackChannelId] : []),
 

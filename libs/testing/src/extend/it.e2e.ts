@@ -16,6 +16,11 @@ interface Fixtures {
   docs: ReturnType<typeof createApi>;
   privateGateway: ReturnType<typeof createApi>;
   authHeader: { Authorization: string; [E2E_BYPASS_HEADER]: string };
+  /**
+   * Auth header for a valid user that does not exist in UDP. Skips the test
+   * on stages where an unknown user token cannot be minted (staging/production).
+   */
+  unknownUserAuthHeader: { Authorization: string; [E2E_BYPASS_HEADER]: string };
 }
 
 export const extendIt = () =>
@@ -37,6 +42,17 @@ export const extendIt = () =>
       const { JWT, E2E_BYPASS_TOKEN } = inject("e2eEnv");
       await use({
         Authorization: `Bearer ${JWT.VALID}`,
+        [E2E_BYPASS_HEADER]: E2E_BYPASS_TOKEN,
+      });
+    },
+    unknownUserAuthHeader: async ({ skip }, use) => {
+      const { JWT, E2E_BYPASS_TOKEN } = inject("e2eEnv");
+      if (!JWT.UNKNOWN_USER) {
+        skip("Unknown user token is not available on this stage");
+        return;
+      }
+      await use({
+        Authorization: `Bearer ${JWT.UNKNOWN_USER}`,
         [E2E_BYPASS_HEADER]: E2E_BYPASS_TOKEN,
       });
     },

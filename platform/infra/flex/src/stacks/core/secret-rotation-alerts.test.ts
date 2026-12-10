@@ -1,4 +1,4 @@
-import { Match, Template } from "aws-cdk-lib/assertions";
+import { Annotations, Match, Template } from "aws-cdk-lib/assertions";
 import { Key } from "aws-cdk-lib/aws-kms";
 import { Topic } from "aws-cdk-lib/aws-sns";
 import { describe, expect, it, vi } from "vitest";
@@ -23,7 +23,6 @@ function synthesise() {
 
   createSecretRotationFailureAlert(stack, {
     criticalTopic,
-    alarmTopicKey,
     warningAction: actions.warningAction,
   });
 
@@ -32,7 +31,7 @@ function synthesise() {
   const [queueId] = Object.keys(template.findResources("AWS::SQS::Queue"));
 
   return {
-    template,
+    stack,
     ruleArn: { "Fn::GetAtt": [ruleId, "Arn"] },
     queueArn: { "Fn::GetAtt": [queueId, "Arn"] },
     queueName: { "Fn::GetAtt": [queueId, "QueueName"] },
@@ -44,7 +43,9 @@ function synthesise() {
 
 describe("createSecretRotationFailureAlert", () => {
   it("matches Secrets Manager rotation failures delivered through CloudTrail", () => {
-    synthesise().template.hasResourceProperties("AWS::Events::Rule", {
+    const template = Template.fromStack(synthesise().stack);
+
+    template.hasResourceProperties("AWS::Events::Rule", {
       EventPattern: {
         source: ["aws.secretsmanager"],
         "detail-type": ["AWS Service Event via CloudTrail"],
@@ -54,7 +55,8 @@ describe("createSecretRotationFailureAlert", () => {
   });
 
   it("publishes to the critical topic with a dead-letter queue", () => {
-    const { template, topicRef, queueArn } = synthesise();
+    const { stack, topicRef, queueArn } = synthesise();
+    const template = Template.fromStack(stack);
 
     template.hasResourceProperties("AWS::Events::Rule", {
       Targets: [
@@ -67,7 +69,7 @@ describe("createSecretRotationFailureAlert", () => {
   });
 
   it("sends a Chatbot custom notification naming the event and the secret", () => {
-    const { template } = synthesise();
+    const template = Template.fromStack(synthesise().stack);
     const [rule] = Object.values(
       template.findResources("AWS::Events::Rule"),
     ) as {
@@ -90,7 +92,7 @@ describe("createSecretRotationFailureAlert", () => {
     );
 
     const message = JSON.parse(
-      (transformer?.InputTemplate ?? "{}").replace(/<[^>]+>/g, "placeholder"),
+      (transformer?.InputTemplate ?? "{}").replace(/<[^<>]+>/g, "placeholder"),
     ) as {
       version: string;
       source: string;
@@ -108,18 +110,50 @@ describe("createSecretRotationFailureAlert", () => {
     expect(message.content.description).toContain("can repeat");
   });
 
-  it("allows EventBridge to publish to the topic only from this rule", () => {
-    const { template, topicRef, ruleArn } = synthesise();
+  it("targets the topic itself, so CDK can resolve the rule and target environments", () => {
+    expect(
+      Annotations.fromStack(synthesise().stack).findWarning(
+        "*",
+        Match.stringLikeRegexp("unresolved environment"),
+      ),
+    ).toEqual([]);
+  });
 
-    template.hasResourceProperties("AWS::SNS::TopicPolicy", {
+  it("publishes through a role that only EventBridge can assume", () => {
+    const template = Template.fromStack(synthesise().stack);
+    const [roleId] = Object.keys(
+      template.findResources("AWS::IAM::Role", {
+        Properties: {
+          AssumeRolePolicyDocument: {
+            Statement: [
+              Match.objectLike({
+                Principal: { Service: "events.amazonaws.com" },
+              }),
+            ],
+          },
+        },
+      }),
+    );
+
+    expect(roleId).toBeDefined();
+    template.hasResourceProperties("AWS::Events::Rule", {
+      Targets: [
+        Match.objectLike({ RoleArn: { "Fn::GetAtt": [roleId, "Arn"] } }),
+      ],
+    });
+  });
+
+  it("lets the role publish to the topic and use its key", () => {
+    const { stack, topicRef, keyArn } = synthesise();
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties("AWS::IAM::Policy", {
       PolicyDocument: {
         Statement: Match.arrayWith([
+          Match.objectLike({ Action: "sns:Publish", Resource: topicRef }),
           Match.objectLike({
-            Effect: "Allow",
-            Principal: { Service: "events.amazonaws.com" },
-            Action: "sns:Publish",
-            Resource: topicRef,
-            Condition: { ArnEquals: { "aws:SourceArn": ruleArn } },
+            Action: ["kms:Decrypt", "kms:GenerateDataKey*"],
+            Resource: keyArn,
           }),
         ]),
       },
@@ -128,7 +162,9 @@ describe("createSecretRotationFailureAlert", () => {
 
   it("has no unconditioned EventBridge statement on the topic", () => {
     const policies = Object.values(
-      synthesise().template.findResources("AWS::SNS::TopicPolicy"),
+      Template.fromStack(synthesise().stack).findResources(
+        "AWS::SNS::TopicPolicy",
+      ),
     ) as {
       Properties: {
         PolicyDocument: {
@@ -148,22 +184,33 @@ describe("createSecretRotationFailureAlert", () => {
     expect(unconditioned).toEqual([]);
   });
 
-  it("lets EventBridge use the topic's encryption key", () => {
-    synthesise().template.hasResourceProperties("AWS::KMS::Key", {
-      KeyPolicy: {
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Effect: "Allow",
-            Principal: { Service: "events.amazonaws.com" },
-            Action: ["kms:Decrypt", "kms:GenerateDataKey*"],
-          }),
-        ]),
-      },
-    });
+  it("lets EventBridge use the dead-letter queue key but not the topic key", () => {
+    const { stack, keyArn } = synthesise();
+    const template = Template.fromStack(stack);
+    const [queue] = Object.values(
+      template.findResources("AWS::SQS::Queue"),
+    ) as { Properties: { KmsMasterKeyId: { "Fn::GetAtt": string[] } } }[];
+    const keys = template.findResources("AWS::KMS::Key") as Record<
+      string,
+      { Properties: { KeyPolicy: { Statement: { Principal?: unknown }[] } } }
+    >;
+    const grantsEvents = (id = "") =>
+      keys[id]?.Properties.KeyPolicy.Statement.some(
+        ({ Principal }) =>
+          JSON.stringify(Principal) ===
+          JSON.stringify({ Service: "events.amazonaws.com" }),
+      );
+    const topicKeyId = (keyArn as { "Fn::GetAtt": string[] })["Fn::GetAtt"][0];
+
+    expect(
+      grantsEvents(queue?.Properties.KmsMasterKeyId["Fn::GetAtt"][0]),
+    ).toBe(true);
+    expect(grantsEvents(topicKeyId)).toBe(false);
   });
 
   it("keeps undelivered alerts for 14 days, encrypted with a key other than the alarm topic key", () => {
-    const { template, keyArn } = synthesise();
+    const { stack, keyArn } = synthesise();
+    const template = Template.fromStack(stack);
     const [queue] = Object.values(
       template.findResources("AWS::SQS::Queue"),
     ) as { Properties: { KmsMasterKeyId: unknown } }[];
@@ -176,7 +223,8 @@ describe("createSecretRotationFailureAlert", () => {
   });
 
   it("allows only this rule to send to the dead-letter queue, over TLS", () => {
-    const { template, queueArn, ruleArn } = synthesise();
+    const { stack, queueArn, ruleArn } = synthesise();
+    const template = Template.fromStack(stack);
 
     template.hasResourceProperties("AWS::SQS::QueuePolicy", {
       PolicyDocument: {
@@ -198,7 +246,8 @@ describe("createSecretRotationFailureAlert", () => {
   });
 
   it("warns when an alert reaches the dead-letter queue", () => {
-    const { template, queueName, warningActionRef } = synthesise();
+    const { stack, queueName, warningActionRef } = synthesise();
+    const template = Template.fromStack(stack);
 
     template.hasResourceProperties("AWS::CloudWatch::Alarm", {
       AlarmName: "staging-secret-rotation-alert-undelivered",

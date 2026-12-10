@@ -1,12 +1,14 @@
 import { createRestClient, mapApiResult } from "@flex/service-gateway";
 
 import { createHandler } from "../gateway.config";
+import { requestingUserHeaders, withRequestedAt } from "./headers";
 import { identitiesResponseSchema } from "./schemas/domain/identity";
 import {
   GroupsResponseSchema,
   UpsertGroupsResponseSchema,
 } from "./schemas/remote/groups";
 import { notificationsResponseSchema } from "./schemas/remote/notifications";
+import { VisitedPagesResponseSchema } from "./schemas/remote/pages";
 import { SearchesResponseSchema } from "./schemas/remote/searches";
 import {
   topicsResponseSchema,
@@ -45,11 +47,7 @@ export const handler = createHandler({
       pathParams: { serviceName },
     }) => {
       return api.get("/v1/identity/exchange", {
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": userId,
-        },
+        headers: requestingUserHeaders(consumerConfig.apiKey, userId),
         query: { requiredService: serviceName },
       });
     },
@@ -60,11 +58,10 @@ export const handler = createHandler({
     }) => {
       const result = await api.get("/v1/notifications", {
         schema: notificationsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
 
       return mapApiResult(result, ({ data }) => data);
@@ -93,11 +90,9 @@ export const handler = createHandler({
     }) => {
       const result = await api.post("/v1/notifications", {
         schema: notificationsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
         body: { data: body, requestingServiceUserId },
       });
 
@@ -128,44 +123,39 @@ export const handler = createHandler({
       headers: { requestingServiceUserId },
     }) => {
       return api.delete("/v1/notifications", {
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
     },
-    "POST /v1/topics": async ({
+    "POST /v1/personalisation/preferences/topics": async ({
       clients: { api },
       resources: { consumerConfig },
       body,
       headers: { requestingServiceUserId },
     }) => {
-      const result = await api.post("/v1/topics", {
+      const result = await api.post("/v1/personalisation/preferences/topics", {
         schema: upsertTopicsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-          "requested-at": new Date().toISOString(),
-        },
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
         body: { data: body },
       });
 
       return mapApiResult(result, ({ data }) => data);
     },
-    "GET /v1/topics": async ({
+    "GET /v1/personalisation/preferences/topics": async ({
       clients: { api },
       resources: { consumerConfig },
       headers: { requestingServiceUserId },
     }) => {
-      const result = await api.get("/v1/topics", {
+      const result = await api.get("/v1/personalisation/preferences/topics", {
         schema: topicsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
 
       return mapApiResult(result, ({ data }) => data);
@@ -177,11 +167,10 @@ export const handler = createHandler({
     }) => {
       const result = await api.get("/v1/groups", {
         schema: GroupsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
 
       return mapApiResult(result, ({ data }) => data.groups);
@@ -194,11 +183,9 @@ export const handler = createHandler({
     }) => {
       const result = await api.post("/v1/groups", {
         schema: UpsertGroupsResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
         body: {
           data: {
             groups: body,
@@ -209,39 +196,62 @@ export const handler = createHandler({
 
       return mapApiResult(result, ({ data }) => data.groups);
     },
-    "POST /v1/activity/searches": async ({
+    "POST /v1/personalisation/activity/searches": async ({
       clients: { api },
       resources: { consumerConfig },
       body,
       headers: { requestingServiceUserId },
     }) => {
-      const result = await api.post("/v1/activity/searches", {
+      const result = await api.post("/v1/personalisation/activity/searches", {
         schema: SearchesResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-          "requested-at": new Date().toISOString(),
-        },
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
         body: { data: body },
       });
+
       return mapApiResult(result, ({ data }) => data);
     },
-    "GET /v1/activity/searches": async ({
+    "GET /v1/personalisation/activity/searches": async ({
       clients: { api },
       resources: { consumerConfig },
       headers: { requestingServiceUserId },
     }) => {
-      const result = await api.get("/v1/activity/searches", {
+      const result = await api.get("/v1/personalisation/activity/searches", {
         schema: SearchesResponseSchema,
-        headers: {
-          "x-api-key": consumerConfig.apiKey,
-          "requesting-service": "app",
-          "requesting-service-user-id": requestingServiceUserId,
-        },
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
       });
 
       return mapApiResult(result, ({ data }) => data);
+    },
+    "GET /v1/personalisation/activity/pages": async ({
+      clients: { api },
+      resources: { consumerConfig },
+      headers: { requestingServiceUserId },
+    }) => {
+      return api.get("/v1/personalisation/activity/pages", {
+        schema: VisitedPagesResponseSchema,
+        headers: requestingUserHeaders(
+          consumerConfig.apiKey,
+          requestingServiceUserId,
+        ),
+      });
+    },
+    "POST /v1/personalisation/activity/pages": ({
+      clients: { api },
+      resources: { consumerConfig },
+      body,
+      headers: { requestingServiceUserId },
+    }) => {
+      return api.post("/v1/personalisation/activity/pages", {
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
+        body: { data: body },
+      });
     },
   },
 });

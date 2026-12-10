@@ -90,8 +90,10 @@ export const config = [
       "sonarjs/no-misleading-array-reverse": "warn",
       "sonarjs/no-nested-template-literals": "warn",
       "sonarjs/no-skipped-tests": "warn",
+      "sonarjs/super-linear-regex": "error",
       "unicorn/no-useless-promise-resolve-reject": "warn",
       "unicorn/prefer-default-parameters": "warn",
+      "unicorn/prefer-export-from": "warn",
       "unicorn/prefer-node-protocol": "warn",
       "unicorn/prefer-string-raw": "warn",
     },
@@ -138,6 +140,13 @@ export const config = [
     },
     settings: {
       vitest: { vitestImports: ["@flex/e2e", "@flex/testing"] },
+    },
+  },
+  {
+    // Fail locally on tests SonarQube S2699 would flag
+    files: ["tests/**/*.ts", "**/*.test.ts"],
+    rules: {
+      "sonarjs/assertions-in-tests": "error",
     },
   },
   eslintPluginPrettierRecommended,
