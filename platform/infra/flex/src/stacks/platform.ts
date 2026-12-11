@@ -3,7 +3,6 @@ import { Environment, getEnvConfig } from "@flex/utils";
 import { ArnFormat, CfnOutput, Duration } from "aws-cdk-lib";
 import type { IResource } from "aws-cdk-lib/aws-apigateway";
 import {
-  AccessLogFormat,
   AuthorizationType,
   CfnRestApi,
   EndpointType,
@@ -42,6 +41,7 @@ import { getAuthorizerParameterKeys } from "../utils/auth-parameters";
 import { createServiceGateway } from "../utils/create-service-gateway";
 import { createPermissionsBoundary } from "../utils/createPermissionsBoundary";
 import { getPlatformEntry } from "../utils/getEntry";
+import { apiAccessLogFormat } from "../utils/logs";
 
 const { env, persistent, stage } = getEnvConfig();
 
@@ -161,17 +161,7 @@ export class FlexPlatformStack extends BaseStack {
         loggingLevel: MethodLoggingLevel.ERROR,
         dataTraceEnabled: false,
         accessLogDestination: new LogGroupLogDestination(accessLogGroup),
-        accessLogFormat: AccessLogFormat.jsonWithStandardFields({
-          httpMethod: true,
-          ip: true,
-          protocol: true,
-          requestTime: true,
-          resourcePath: true,
-          responseLength: true,
-          status: true,
-          user: true,
-          caller: true,
-        }),
+        accessLogFormat: apiAccessLogFormat(),
       },
       endpointConfiguration: {
         types: [EndpointType.REGIONAL],
@@ -317,17 +307,7 @@ export class FlexPlatformStack extends BaseStack {
       deployOptions: {
         stageName: STAGE_NAME,
         accessLogDestination: new LogGroupLogDestination(accessLogGroup),
-        accessLogFormat: AccessLogFormat.jsonWithStandardFields({
-          caller: true,
-          httpMethod: true,
-          ip: true,
-          protocol: true,
-          requestTime: true,
-          resourcePath: true,
-          responseLength: true,
-          status: true,
-          user: true,
-        }),
+        accessLogFormat: apiAccessLogFormat(),
         loggingLevel: MethodLoggingLevel.INFO,
         dataTraceEnabled: false,
         metricsEnabled: true,
