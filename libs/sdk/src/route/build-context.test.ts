@@ -5,7 +5,7 @@ import { describe, expect, vi } from "vitest";
 import { z } from "zod";
 
 import type { BuildContextOptions } from "./build-context";
-import { buildHandlerContext } from "./build-context";
+import { buildHandlerContext, findUndeclaredInput } from "./build-context";
 
 vi.mock("@flex/logging");
 
@@ -117,6 +117,20 @@ describe("buildHandlerContext", () => {
           { ...contextOptions, bodySchema: schema },
         ),
       ).toThrow(RequestBodyParseError);
+    });
+
+    it("names the fields that failed the body schema without their values", ({
+      sdk,
+    }) => {
+      expect(() =>
+        buildHandlerContext(
+          sdk.event.post(endpoint, { body: { key: "invalid" } }),
+          sdk.context(),
+          { ...contextOptions, bodySchema: schema },
+        ),
+      ).toThrow(
+        expect.objectContaining({ reason: "invalid", fields: ["key"] }),
+      );
     });
   });
 
@@ -330,5 +344,62 @@ describe("buildHandlerContext", () => {
 
       expect(store.featureFlags).toBeUndefined();
     });
+  });
+});
+
+describe("findUndeclaredInput", () => {
+  const schema = z.object({ key: z.string() });
+
+  it.for([
+    { sent: "a body", event: { body: '{"key":"value"}' }, expected: ["body"] },
+    {
+      sent: "a body the parser has already read",
+      event: { body: { key: "value" } },
+      expected: ["body"],
+    },
+    {
+      sent: "a query string",
+      event: { queryStringParameters: { page: "1" } },
+      expected: ["query"],
+    },
+    {
+      sent: "a body and a query string",
+      event: { body: "text", queryStringParameters: { page: "1" } },
+      expected: ["body", "query"],
+    },
+  ])(
+    "reports $sent on a route that does not declare a schema for it",
+    ({ event, expected }) => {
+      expect(
+        findUndeclaredInput(
+          { body: null, queryStringParameters: null, ...event } as never,
+          {},
+        ),
+      ).toStrictEqual(expected);
+    },
+  );
+
+  it.for([
+    { sent: "nothing", event: {} },
+    { sent: "an empty body", event: { body: "" } },
+    { sent: "an empty JSON object", event: { body: {} } },
+    { sent: "an empty JSON array", event: { body: [] } },
+    { sent: "an empty query string", event: { queryStringParameters: {} } },
+  ])("does not report anything when the client sent $sent", ({ event }) => {
+    expect(
+      findUndeclaredInput(
+        { body: null, queryStringParameters: null, ...event } as never,
+        {},
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("does not report input the route declares a schema for", () => {
+    expect(
+      findUndeclaredInput(
+        { body: '{"key":"value"}', queryStringParameters: { page: "1" } },
+        { bodySchema: schema, querySchema: schema },
+      ),
+    ).toStrictEqual([]);
   });
 });
