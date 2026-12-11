@@ -122,6 +122,7 @@ export class JourneyAlarms extends Construct {
       accessLogGroup,
       alarmNamePrefix,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       journeys = JOURNEYS,
     } = props;
@@ -184,6 +185,9 @@ export class JourneyAlarms extends Construct {
           journey.fastBurnSeverity === "critical"
             ? criticalAction
             : warningAction,
+        ...(journey.fastBurnSeverity === "critical" && {
+          compositeAlarmNameSuffix: criticalAlarmNameSuffix,
+        }),
       });
 
       createTwoWindowAlarm(this, {

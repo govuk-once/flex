@@ -44,6 +44,7 @@ import { Construct } from "constructs";
 
 import { BaseStack } from "../base";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { createAlarmRelay } from "../constructs/alarms/alarm-relay";
 import { CertificateAlarms } from "../constructs/alarms/certificate";
 import { CloudFrontAlarms } from "../constructs/alarms/cloudfront";
@@ -118,6 +119,10 @@ export class FlexGlobalStack extends BaseStack {
       ...importAlarmActions(this, {
         criticalTopicArn: criticalRelay.topicArn,
         warningTopicArn: warningRelay.topicArn,
+        criticalAlarmNameSuffix:
+          env === Environment.production
+            ? CRITICAL_ALARM_ANNOTATION
+            : undefined,
       }),
       criticalTopic: criticalRelay,
     };
@@ -159,7 +164,11 @@ export class FlexGlobalStack extends BaseStack {
     return { restApi };
   }
 
-  #createCloudfrontWebAcl({ criticalAction, warningAction }: AlarmActionProps) {
+  #createCloudfrontWebAcl({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const e2eBypassSecret = new Secret(this, "E2EBypassSecret", {
       secretName: `/${stage}/flex-secret/waf/e2e-bypass`,
       generateSecretString: {
@@ -322,6 +331,7 @@ export class FlexGlobalStack extends BaseStack {
       webAclMetricName,
       managedRuleMetricNames: Object.values(metricName),
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -331,6 +341,7 @@ export class FlexGlobalStack extends BaseStack {
   #createCloudfrontDistribution({
     cert,
     criticalAction,
+    criticalAlarmNameSuffix,
     domainName,
     openApiSpecBucket,
     restApi,
@@ -474,6 +485,7 @@ export class FlexGlobalStack extends BaseStack {
       alarmNamePrefix: `${stage}-cloudfront`,
       distribution,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       // Ephemeral and development stages don't have enough traffic for this to work
       trafficCliff: env !== Environment.development,
@@ -501,6 +513,7 @@ export class FlexGlobalStack extends BaseStack {
   #createCloudfrontShield({
     distribution,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   }: {
     distribution: Distribution;
@@ -520,6 +533,7 @@ export class FlexGlobalStack extends BaseStack {
         alarmNamePrefix: `${stage}-shield`,
         resourceArn: distribution.distributionArn,
         criticalAction,
+        criticalAlarmNameSuffix,
         warningAction,
       });
       (
@@ -651,8 +665,13 @@ export class FlexGlobalStack extends BaseStack {
       subdomainName,
     });
 
-    const { criticalAction, warningAction, criticalTopic } =
-      this.#createAlarmActions();
+    const alarmActions = this.#createAlarmActions();
+    const {
+      criticalAction,
+      criticalAlarmNameSuffix,
+      warningAction,
+      criticalTopic,
+    } = alarmActions;
 
     if (persistent) {
       createIamChangeAlerts(this, {
@@ -674,15 +693,14 @@ export class FlexGlobalStack extends BaseStack {
       alarmNamePrefix: `${stage}-certificate`,
       certificate: cert,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
     const { restApi } = this.#getPublicRestApi();
 
-    const { e2eBypassSecret, webAcl } = this.#createCloudfrontWebAcl({
-      criticalAction,
-      warningAction,
-    });
+    const { e2eBypassSecret, webAcl } =
+      this.#createCloudfrontWebAcl(alarmActions);
 
     const secretHeaderArn = this.import(
       STAGE_KEYS.WafCfSecretHeaderArn,
@@ -694,13 +712,12 @@ export class FlexGlobalStack extends BaseStack {
 
     const distribution = this.#createCloudfrontDistribution({
       cert,
-      criticalAction,
+      ...alarmActions,
       domainName,
       openApiSpecBucket,
       restApi,
       secretHeaderArn,
       subdomainName,
-      warningAction,
       webAcl,
       wellKnownBucket,
     });
@@ -711,8 +728,7 @@ export class FlexGlobalStack extends BaseStack {
 
     this.#createCloudfrontShield({
       distribution,
-      criticalAction,
-      warningAction,
+      ...alarmActions,
     });
 
     new CfnOutput(this, "FlexApiUrl", {
