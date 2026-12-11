@@ -173,7 +173,8 @@ describe.runIf(isDomainDeployed(config))(
               headers: authHeader,
             });
 
-            expect(Array.isArray(list.body) ? list.body : []).toHaveLength(0);
+            // UDP answers 404 "User not found" once the last page is deleted.
+            expect(list.status).toBe(404);
           });
 
           it("returns 204 when there are no pages to delete", async ({
