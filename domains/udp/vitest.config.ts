@@ -9,6 +9,8 @@ export default mergeConfig(
       setupFiles: ["@flex/testing/setup/sdk"],
       env: {
         encryptionKey: "arn:aws:kms:eu-west-2:123456789012:key/test-key",
+        thirdPartyEncryptionKeyArns:
+          "arn:aws:kms:eu-west-2:123456789012:key/first-key,arn:aws:kms:eu-west-2:123456789012:key/second-key",
         privateGatewayUrl: "https://execute-api.eu-west-2.amazonaws.com",
         udpNotificationSecret: "test-notification-secret", // pragma: allowlist secret
         sessionHashKey: "test-key",

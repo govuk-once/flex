@@ -178,6 +178,7 @@ describe("buildHandlerContext", () => {
     it("resolves resources from the environment variables", ({ sdk }) => {
       const resources = {
         testKey: { type: "kms" as const, value: "test-key-value" },
+        testKeyList: { type: "kms:list" as const, value: "key-a,key-b" },
         testParam: { type: "ssm" as const, value: "test-param-value" },
       };
 
@@ -189,6 +190,7 @@ describe("buildHandlerContext", () => {
 
       expect(store.resources).toStrictEqual({
         testKey: "test-key-value",
+        testKeyList: "key-a,key-b",
         testParam: "test-param-value",
       });
     });

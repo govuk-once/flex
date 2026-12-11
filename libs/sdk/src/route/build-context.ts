@@ -127,7 +127,9 @@ function extractResources(
 ) {
   return Object.fromEntries(
     Object.entries(resources).map(([key, { type, value }]) => {
-      if (type === "kms" || type === "ssm") return [key, value];
+      if (type === "kms" || type === "kms:list" || type === "ssm") {
+        return [key, value];
+      }
 
       const contextValue = (context as unknown as Record<string, unknown>)[key];
 

@@ -616,6 +616,7 @@ Deploy-time resources (e.g. `"kms"`, `"ssm"`, etc) must be defined here so they'
 | Resource        | Location                   | Fixture                                      |
 | --------------- | -------------------------- | -------------------------------------------- |
 | `"kms"`         | `env` (`vitest.config.ts`) | —                                            |
+| `"kms:list"`    | `env` (`vitest.config.ts`) | —                                            |
 | `"ssm"`         | `env` (`vitest.config.ts`) | —                                            |
 | `"secret"`      | `sdk` fixture              | `sdk.context({ secrets: { key: "value" } })` |
 | `"ssm:runtime"` | `sdk` fixture              | `sdk.context({ params: { key: "value" } })`  |
