@@ -116,9 +116,35 @@ function extractRequestBody(body: LambdaEvent["body"], schema?: ZodType) {
 
   try {
     return schema.parse(typeof body === "string" ? JSON.parse(body) : body);
-  } catch {
-    throw new RequestBodyParseError("Invalid request body");
+  } catch (error) {
+    throw new RequestBodyParseError("Invalid request body", error);
   }
+}
+
+export type UndeclaredInputPart = "body" | "query";
+
+export function findUndeclaredInput(
+  event: Pick<LambdaEvent, "body" | "queryStringParameters">,
+  {
+    bodySchema,
+    querySchema,
+  }: Pick<BuildContextOptions, "bodySchema" | "querySchema">,
+): UndeclaredInputPart[] {
+  const parts: UndeclaredInputPart[] = [];
+
+  if (!bodySchema && hasContent(event.body)) parts.push("body");
+  if (!querySchema && hasContent(event.queryStringParameters)) {
+    parts.push("query");
+  }
+
+  return parts;
+}
+
+function hasContent(value: unknown): boolean {
+  if (value === null || value === undefined || value === "") return false;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+
+  return true;
 }
 
 function extractResources(

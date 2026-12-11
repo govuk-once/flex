@@ -23,7 +23,7 @@ import type {
 import { cache } from "../utils/cache";
 import { clearTmp } from "../utils/cleanup";
 import { AuthorizationError } from "../utils/errors";
-import { buildHandlerContext } from "./build-context";
+import { buildHandlerContext, findUndeclaredInput } from "./build-context";
 import { mergeHeaders } from "./headers";
 import { buildDomainIntegrations } from "./integrations";
 import { configureMiddleware } from "./middleware";
@@ -89,9 +89,11 @@ export function createRouteHandler<const Config extends DomainConfig>(
       event: LambdaEvent,
       context: LambdaContext,
     ): Promise<LambdaResult> =>
-      runWithCorrelationId(extractCorrelationId(event.headers), () =>
-        handleRequest(event, context),
-      );
+      runWithCorrelationId(extractCorrelationId(event.headers), () => {
+        logger.appendKeys({ api_request_id: event.requestContext.requestId });
+
+        return handleRequest(event, context);
+      });
 
     const handleRequest = async (
       event: LambdaEvent,
@@ -101,7 +103,17 @@ export function createRouteHandler<const Config extends DomainConfig>(
         emitTelemetry(TelemetryEvent.domain_request_received, {
           method: event.httpMethod,
           path: event.path,
+          route: event.resource,
         });
+
+        findUndeclaredInput(event, { bodySchema, querySchema }).forEach(
+          (part) => {
+            emitTelemetry(TelemetryEvent.request_undeclared_input, {
+              part,
+              route: event.resource,
+            });
+          },
+        );
 
         const integrations = routeConfig.integrations?.length
           ? getRouteIntegrations(
@@ -142,6 +154,7 @@ export function createRouteHandler<const Config extends DomainConfig>(
             });
             emitTelemetry(TelemetryEvent.response_validation_failed, {
               path: event.path,
+              route: event.resource,
             });
           }
 
@@ -167,6 +180,7 @@ function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
     emitTelemetry(TelemetryEvent.domain_error_returned, {
       status,
       path: event.path,
+      route: event.resource,
     });
   };
 
@@ -177,6 +191,7 @@ function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
     emitTelemetry(TelemetryEvent.request_validation_failed, {
       part: "headers",
       path: event.path,
+      route: event.resource,
     });
     emitDomainError(statusCode);
 
@@ -191,12 +206,14 @@ function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
   }
 
   if (error instanceof RequestBodyParseError) {
-    const { message, statusCode } = error;
+    const { fields, message, reason, statusCode } = error;
 
-    logger.warn("Invalid request body", { message });
+    logger.warn("Invalid request body", { message, reason, fields });
     emitTelemetry(TelemetryEvent.request_validation_failed, {
       part: "body",
+      reason,
       path: event.path,
+      route: event.resource,
     });
     emitDomainError(statusCode);
 
@@ -213,6 +230,7 @@ function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
     emitTelemetry(TelemetryEvent.request_validation_failed, {
       part: "query",
       path: event.path,
+      route: event.resource,
     });
     emitDomainError(statusCode);
 
@@ -246,6 +264,7 @@ function handleRouteError(error: unknown, event: LambdaEvent): LambdaResult {
 
   emitTelemetry(TelemetryEvent.error_thrown, {
     path: event.path,
+    route: event.resource,
     ...(error instanceof Error && { reason: error.message }),
   });
   emitDomainError(500);

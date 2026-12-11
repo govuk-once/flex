@@ -14,14 +14,26 @@ export class HeaderValidationError extends Error {
   }
 }
 
+export type RequestBodyParseReason = "malformed" | "invalid";
+
 export class RequestBodyParseError extends Error {
   readonly statusCode = 400;
+  readonly reason: RequestBodyParseReason;
+  readonly fields: readonly string[];
 
-  constructor(message: string) {
+  constructor(message: string, cause?: unknown) {
     super(message);
 
     this.name = "RequestBodyParseError";
+    this.reason = cause instanceof SyntaxError ? "malformed" : "invalid";
+    this.fields = isZodError(cause)
+      ? [...new Set(cause.issues.map(({ path }) => path.join(".")))]
+      : [];
   }
+}
+
+function isZodError(value: unknown): value is ZodError {
+  return value instanceof Error && value.name === "ZodError";
 }
 
 export class QueryParametersParseError extends Error {

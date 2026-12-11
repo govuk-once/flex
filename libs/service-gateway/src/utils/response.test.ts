@@ -1,4 +1,5 @@
 import { logger } from "@flex/logging";
+import { emitTelemetry, TelemetryEvent } from "@flex/telemetry";
 import {
   HeaderValidationError,
   QueryParametersParseError,
@@ -45,6 +46,34 @@ describe("toGatewayErrorResponse", () => {
       body: { message: "Invalid query parameters", errors: [] },
     });
   });
+
+  it.for([
+    {
+      part: "headers",
+      error: new HeaderValidationError(["key"]),
+      details: { part: "headers" },
+    },
+    {
+      part: "query",
+      error: new QueryParametersParseError({ issues: [] } as never),
+      details: { part: "query" },
+    },
+    {
+      part: "body",
+      error: new RequestBodyParseError("test error", new SyntaxError("bad")),
+      details: { part: "body", reason: "malformed" },
+    },
+  ])(
+    "names the route in the validation telemetry when the $part are rejected on a matched route",
+    ({ error, details }) => {
+      toGatewayErrorResponse(error, "GET /example");
+
+      expect(emitTelemetry).toHaveBeenCalledWith(
+        TelemetryEvent.request_validation_failed,
+        { ...details, route: "GET /example" },
+      );
+    },
+  );
 
   it("maps a request body parse error to 400 with its message", () => {
     expect(
