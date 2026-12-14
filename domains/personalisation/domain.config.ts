@@ -1,6 +1,7 @@
 import { domain } from "@flex/sdk";
 
 import {
+  DeleteVisitedPagesQuerySchema,
   GetSelectedTopicsResponseSchema,
   GetVisitedPagesResponseSchema,
   LocalAuthorityResponseSchema,
@@ -65,6 +66,11 @@ export const { config, route, routeContext } = domain({
       target: "udp",
       route: "POST /v1/personalisation/activity/pages",
       body: VisitedPageSchema,
+    },
+    udpDeleteVisitedPages: {
+      type: "gateway",
+      target: "udp",
+      route: "DELETE /v1/personalisation/activity/pages",
     },
     udpSaveLocalAuthority: {
       type: "gateway",
@@ -148,6 +154,14 @@ export const { config, route, routeContext } = domain({
             resources: ["privateGatewayUrl"],
             integrations: ["udpAddVisitedPage"],
             body: VisitedPageSchema,
+          },
+        },
+        DELETE: {
+          public: {
+            name: "delete-visited-pages",
+            resources: ["privateGatewayUrl"],
+            integrations: ["udpDeleteVisitedPages"],
+            query: DeleteVisitedPagesQuerySchema,
           },
         },
       },

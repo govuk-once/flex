@@ -57,6 +57,7 @@ Implemented in [`src/gateway.ts`](/platform/domains/udp/src/gateway.ts), tested 
 | `POST /v1/personalisation/activity/searches`   | `upsertSearches`                |
 | `GET /v1/personalisation/activity/pages`       | `getVisitedPages`               |
 | `POST /v1/personalisation/activity/pages`      | `addVisitedPage`                |
+| `DELETE /v1/personalisation/activity/pages`    | `deleteVisitedPages`            |
 
 ---
 
