@@ -15,8 +15,8 @@ import { Function } from "aws-cdk-lib/aws-lambda";
 import { Construct } from "constructs";
 
 import { BaseStack } from "../base";
-import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { AlarmActionProps } from "../constructs/alarms/types";
 import { FlexPrivateEgressFunction } from "../constructs/lambda/flex-private-egress-function";
 import { FlexPrivateIsolatedFunction } from "../constructs/lambda/flex-private-isolated-function";

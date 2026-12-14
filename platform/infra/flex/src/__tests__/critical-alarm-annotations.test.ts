@@ -254,9 +254,8 @@ describe("Production critical alarm annotations", () => {
 
     beforeAll(async () => {
       const { SsmApp, ENV_KEYS, STAGE_KEYS } = await loadInfra("production");
-      const { FlexCredentialMonitorStack } = await import(
-        "../stacks/credential-monitor"
-      );
+      const { FlexCredentialMonitorStack } =
+        await import("../stacks/credential-monitor");
 
       const app = new SsmApp();
       app.addExternalExports("eu-west-2", [
@@ -268,10 +267,7 @@ describe("Production critical alarm annotations", () => {
       ]);
 
       template = Template.fromStack(
-        new FlexCredentialMonitorStack(
-          app,
-          "production-FlexCredentialMonitor",
-        ),
+        new FlexCredentialMonitorStack(app, "production-FlexCredentialMonitor"),
       );
       criticalTopicRef = findCriticalTopicRef(
         template,

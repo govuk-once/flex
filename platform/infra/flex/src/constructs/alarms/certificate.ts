@@ -23,10 +23,18 @@ export class CertificateAlarms extends Construct {
   constructor(scope: Construct, id: string, props: CertificateAlarmsProps) {
     super(scope, id);
 
-    const { certificate, criticalAction, criticalAlarmNameSuffix, alarmNamePrefix } = props;
+    const {
+      certificate,
+      criticalAction,
+      criticalAlarmNameSuffix,
+      alarmNamePrefix,
+    } = props;
 
     this.daysToExpiryAlarm = new Alarm(this, "DaysToExpiry", {
-      alarmName: withAlarmSuffix(`${alarmNamePrefix}-days-to-expiry`, criticalAlarmNameSuffix),
+      alarmName: withAlarmSuffix(
+        `${alarmNamePrefix}-days-to-expiry`,
+        criticalAlarmNameSuffix,
+      ),
       alarmDescription: `Critical: certificate expires in under ${String(DAYS_TO_EXPIRY_THRESHOLD)} days, past ACM's 45-day renewal point, check its renewal status and DNS validation records`,
       metric: certificate.metricDaysToExpiry({
         statistic: Stats.MINIMUM,
