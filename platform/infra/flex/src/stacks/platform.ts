@@ -104,7 +104,6 @@ export class FlexPlatformStack extends BaseStack {
     clientId,
     jwksUri,
     criticalAction,
-    criticalAlarmNameSuffix,
     warningAction,
   }: {
     userPoolId: string;
@@ -125,16 +124,11 @@ export class FlexPlatformStack extends BaseStack {
       privateEgressSg,
       vpc,
       criticalAction,
-      criticalAlarmNameSuffix,
       warningAction,
     });
   }
 
-  #getAuthorizerFunction({
-    criticalAction,
-    criticalAlarmNameSuffix,
-    warningAction,
-  }: AlarmActionProps) {
+  #getAuthorizerFunction({ criticalAction, warningAction }: AlarmActionProps) {
     const parameterKeys = getAuthorizerParameterKeys();
     const clientId = this.import(parameterKeys.clientId);
     const userPoolId = this.import(parameterKeys.userPoolId);
@@ -560,7 +554,6 @@ export class FlexPlatformStack extends BaseStack {
       criticalAlarmNameSuffix:
         env === Environment.production ? CRITICAL_ALARM_ANNOTATION : undefined,
     });
-    const { criticalAction, warningAction } = alarmActions;
 
     const { restApi, appRoot } = this.#createRestApi(alarmActions);
 
