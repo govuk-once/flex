@@ -33,11 +33,13 @@ function findCriticalAlarms(
       resource.Type === "AWS::CloudWatch::CompositeAlarm";
     if (!isAlarm) continue;
 
-    const name = String(
+    const rawName =
       resource.Properties.AlarmName ??
-        resource.Properties.CompositeAlarmName ??
-        id,
-    );
+      resource.Properties.CompositeAlarmName ??
+      id;
+    // Token names (e.g. Fn::Join) are objects; serialise so literal parts stay searchable
+    const name =
+      typeof rawName === "string" ? rawName : JSON.stringify(rawName);
 
     alarms.push(name);
     if (!name.includes(CRITICAL_ALARM_ANNOTATION)) {
