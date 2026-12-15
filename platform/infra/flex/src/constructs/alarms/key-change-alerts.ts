@@ -25,7 +25,11 @@ interface KeyChangeAlertsProps {
  */
 export function createKeyChangeAlerts(
   scope: Construct,
-  { criticalTopic, criticalAlarmNameSuffix, warningAction }: KeyChangeAlertsProps,
+  {
+    criticalTopic,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: KeyChangeAlertsProps,
 ) {
   const eventName = EventField.fromPath("$.detail.eventName");
   const actor = EventField.fromPath("$.detail.userIdentity.arn");

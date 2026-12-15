@@ -18,7 +18,11 @@ interface IamChangeAlertsProps {
 
 export function createIamChangeAlerts(
   scope: Construct,
-  { criticalTopic, criticalAlarmNameSuffix, warningAction }: IamChangeAlertsProps,
+  {
+    criticalTopic,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: IamChangeAlertsProps,
 ) {
   const { region } = Stack.of(scope);
   const eventName = EventField.fromPath("$.detail.eventName");

@@ -16,7 +16,11 @@ interface SecretRotationAlertsProps {
 
 export function createSecretRotationFailureAlert(
   scope: Construct,
-  { criticalTopic, criticalAlarmNameSuffix, warningAction }: SecretRotationAlertsProps,
+  {
+    criticalTopic,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: SecretRotationAlertsProps,
 ) {
   const secretId = EventField.fromPath("$.detail.additionalEventData.SecretId");
   const eventName = EventField.fromPath("$.detail.eventName");
