@@ -94,16 +94,19 @@ export class FlexCoreStack extends BaseStack {
 
     createSecretRotationFailureAlert(this, {
       criticalTopic,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
     createIamChangeAlerts(this, {
       criticalTopic,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
     createKeyChangeAlerts(this, {
       criticalTopic,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 

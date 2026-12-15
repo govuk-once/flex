@@ -22,25 +22,25 @@ function findCriticalAlarms(
   const missingAnnotation: string[] = [];
 
   for (const [id, resource] of Object.entries(Resources)) {
-    if (!JSON.stringify(resource).includes(criticalJson)) continue;
-
-    // EventBridge rules target the critical topic directly — they don't
-    // have CloudWatch alarm names and don't need annotations
-    if (resource.Type === "AWS::Events::Rule") continue;
+    const resourceJson = JSON.stringify(resource);
+    if (!resourceJson.includes(criticalJson)) continue;
 
     const isAlarm =
       resource.Type === "AWS::CloudWatch::Alarm" ||
       resource.Type === "AWS::CloudWatch::CompositeAlarm";
-    if (!isAlarm) continue;
+    const isEventRule = resource.Type === "AWS::Events::Rule";
+    if (!isAlarm && !isEventRule) continue;
 
-    const name = String(
-      resource.Properties.AlarmName ??
-        resource.Properties.CompositeAlarmName ??
-        id,
-    );
+    const name = isAlarm
+      ? String(
+          resource.Properties.AlarmName ??
+            resource.Properties.CompositeAlarmName ??
+            id,
+        )
+      : String(resource.Properties.Description ?? id);
 
     alarms.push(name);
-    if (!name.includes(CRITICAL_ALARM_ANNOTATION)) {
+    if (!resourceJson.includes(CRITICAL_ALARM_ANNOTATION)) {
       missingAnnotation.push(name);
     }
   }

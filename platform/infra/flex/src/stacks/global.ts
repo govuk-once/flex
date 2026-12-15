@@ -676,10 +676,12 @@ export class FlexGlobalStack extends BaseStack {
     if (persistent) {
       createIamChangeAlerts(this, {
         criticalTopic,
+        criticalAlarmNameSuffix,
         warningAction,
       });
       createKeyChangeAlerts(this, {
         criticalTopic,
+        criticalAlarmNameSuffix,
         warningAction,
       });
       new LogVolumeAlarms(this, "LogVolumeAlarms", {

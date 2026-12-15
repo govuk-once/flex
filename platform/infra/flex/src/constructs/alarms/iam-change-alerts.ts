@@ -12,12 +12,13 @@ const { env } = getEnvConfig();
 
 interface IamChangeAlertsProps {
   criticalTopic: Topic;
+  criticalAlarmNameSuffix?: string;
   warningAction: IAlarmAction;
 }
 
 export function createIamChangeAlerts(
   scope: Construct,
-  { criticalTopic, warningAction }: IamChangeAlertsProps,
+  { criticalTopic, criticalAlarmNameSuffix, warningAction }: IamChangeAlertsProps,
 ) {
   const { region } = Stack.of(scope);
   const eventName = EventField.fromPath("$.detail.eventName");
@@ -117,6 +118,7 @@ export function createIamChangeAlerts(
         title: `${alert.title} in ${env}`,
         description: `Event: \`${eventName}\`; actor: \`${actor}\`; ${resources}; Region: \`${awsRegion}\`; source IP: \`${sourceIPAddress}\`; errorCode: \`${errorCode}\`. Runbook: docs/runbooks/iam-change-alert.md`,
         criticalTopic,
+        criticalAlarmNameSuffix,
         warningAction,
       });
     });
