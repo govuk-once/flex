@@ -4,6 +4,8 @@ import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
   BankValidationSchema,
+  BenefitTypeResponseSchema,
+  BenefitTypeSchema,
   CAPIClaimsResponseSchema,
   CitizenPreferenceResponseSchema,
   CoreBioResponseSchema,
@@ -154,6 +156,26 @@ export const { config, route, routeContext } = domain({
             integrations: [],
             resources: [],
             response: JSAPSNotesResponseSchema,
+          },
+        },
+      },
+      "/reference-data/benefit-types": {
+        GET: {
+          public: {
+            name: "benefit-types",
+            integrations: [],
+            resources: [],
+            response: BenefitTypeResponseSchema,
+          },
+        },
+      },
+      "/reference-data/benefit-types/:code": {
+        GET: {
+          public: {
+            name: "benefit-type",
+            integrations: [],
+            resources: [],
+            response: BenefitTypeSchema,
           },
         },
       },

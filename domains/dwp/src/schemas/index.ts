@@ -11,3 +11,7 @@ export { NationalityResponseSchema } from "./personal-data/nationality-response"
 export { NinoResponseSchema } from "./personal-data/nino-response";
 export { RelationshipResponseSchema } from "./personal-data/relationship-response";
 export { ResidencyResponseSchema } from "./personal-data/residency-response";
+export {
+  BenefitTypeResponseSchema,
+  BenefitTypeSchema,
+} from "./reference-data/benefit-type";
