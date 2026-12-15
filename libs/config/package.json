@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@eslint/js": "10.0.1",
-    "@eslint/json": "2.1.1",
+    "@eslint/json": "2.1.2",
     "@eslint/markdown": "9.0.0",
     "@html-eslint/eslint-plugin": "0.69.0",
     "@vitest/coverage-v8": "5.1.2",
@@ -33,7 +33,7 @@
     "eslint-plugin-unicorn": "80.0.0",
     "find-up": "8.0.0",
     "globals": "17.15.0",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.75.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
