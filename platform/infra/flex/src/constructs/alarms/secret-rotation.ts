@@ -21,10 +21,14 @@ export class SecretRotationAlarms extends Construct {
   constructor(scope: Construct, id: string, props: SecretRotationAlarmsProps) {
     super(scope, id);
 
-    const { fn, criticalAction, criticalAlarmNameSuffix, alarmNamePrefix } = props;
+    const { fn, criticalAction, criticalAlarmNameSuffix, alarmNamePrefix } =
+      props;
 
     this.failedAlarm = new Alarm(this, "Failed", {
-      alarmName: withAlarmSuffix(`${alarmNamePrefix}-failed`, criticalAlarmNameSuffix),
+      alarmName: withAlarmSuffix(
+        `${alarmNamePrefix}-failed`,
+        criticalAlarmNameSuffix,
+      ),
       alarmDescription:
         "Critical: the secret rotation Lambda failed, so the secret has not rotated. Check the Lambda logs and the secret's rotation status",
       metric: fn.metricErrors({

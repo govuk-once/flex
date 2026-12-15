@@ -7,8 +7,8 @@ import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
 
 import { BaseStack } from "../base";
-import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { CredentialMonitorAlarms } from "../constructs/alarms/credential-monitor";
 import { FlexPublicFunction } from "../constructs/lambda/flex-public-function";
 import { ENV_KEYS, STAGE_KEYS } from "../ssm-keys";

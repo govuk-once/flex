@@ -31,13 +31,13 @@ function findCriticalAlarms(
     const isEventRule = resource.Type === "AWS::Events::Rule";
     if (!isAlarm && !isEventRule) continue;
 
-    const name = isAlarm
-      ? String(
-          resource.Properties.AlarmName ??
-            resource.Properties.CompositeAlarmName ??
-            id,
-        )
-      : String(resource.Properties.Description ?? id);
+    const rawName =
+      resource.Properties.AlarmName ??
+      resource.Properties.CompositeAlarmName ??
+      id;
+    // Token names (e.g. Fn::Join) are objects; serialise so literal parts stay searchable
+    const name =
+      typeof rawName === "string" ? rawName : JSON.stringify(rawName);
 
     alarms.push(name);
     if (!resourceJson.includes(CRITICAL_ALARM_ANNOTATION)) {
@@ -254,9 +254,8 @@ describe("Production critical alarm annotations", () => {
 
     beforeAll(async () => {
       const { SsmApp, ENV_KEYS, STAGE_KEYS } = await loadInfra("production");
-      const { FlexCredentialMonitorStack } = await import(
-        "../stacks/credential-monitor"
-      );
+      const { FlexCredentialMonitorStack } =
+        await import("../stacks/credential-monitor");
 
       const app = new SsmApp();
       app.addExternalExports("eu-west-2", [
@@ -268,10 +267,7 @@ describe("Production critical alarm annotations", () => {
       ]);
 
       template = Template.fromStack(
-        new FlexCredentialMonitorStack(
-          app,
-          "production-FlexCredentialMonitor",
-        ),
+        new FlexCredentialMonitorStack(app, "production-FlexCredentialMonitor"),
       );
       criticalTopicRef = findCriticalTopicRef(
         template,

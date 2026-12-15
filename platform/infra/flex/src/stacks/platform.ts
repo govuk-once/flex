@@ -28,8 +28,8 @@ import { CfnWebACL, CfnWebACLAssociation } from "aws-cdk-lib/aws-wafv2";
 import type { Construct } from "constructs";
 
 import { BaseStack } from "../base";
-import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { ApiGatewayAlarms } from "../constructs/alarms/api-gateway";
 import { AuthFailureAlarms } from "../constructs/alarms/auth-failure";
 import { JourneyAlarms } from "../constructs/alarms/journeys";
@@ -104,7 +104,6 @@ export class FlexPlatformStack extends BaseStack {
     clientId,
     jwksUri,
     criticalAction,
-    criticalAlarmNameSuffix,
     warningAction,
   }: {
     userPoolId: string;
@@ -125,12 +124,11 @@ export class FlexPlatformStack extends BaseStack {
       privateEgressSg,
       vpc,
       criticalAction,
-      criticalAlarmNameSuffix,
       warningAction,
     });
   }
 
-  #getAuthorizerFunction({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
+  #getAuthorizerFunction({ criticalAction, warningAction }: AlarmActionProps) {
     const parameterKeys = getAuthorizerParameterKeys();
     const clientId = this.import(parameterKeys.clientId);
     const userPoolId = this.import(parameterKeys.userPoolId);
@@ -150,7 +148,11 @@ export class FlexPlatformStack extends BaseStack {
     });
   }
 
-  #createRestApi({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
+  #createRestApi({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const accessLogGroup = new LogGroup(this, "ApiAccessLogs", {
       retention: RetentionDays.ONE_YEAR,
     });
@@ -256,7 +258,11 @@ export class FlexPlatformStack extends BaseStack {
   #createServiceGateways(
     gatewaysResource: IResource,
     serviceGatewayConfigs: readonly ValidatedGatewayConfig[],
-    { criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps,
+    {
+      criticalAction,
+      criticalAlarmNameSuffix,
+      warningAction,
+    }: AlarmActionProps,
   ) {
     if (serviceGatewayConfigs.length === 0) return [];
 
@@ -280,7 +286,11 @@ export class FlexPlatformStack extends BaseStack {
     );
   }
 
-  #createPrivateRestApi({ criticalAction, criticalAlarmNameSuffix, warningAction }: AlarmActionProps) {
+  #createPrivateRestApi({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const apiGatewayEndpoint = this.importInterfaceVpcEndpoint(
       ENV_KEYS.VpcEApiGateway,
     );
@@ -544,7 +554,6 @@ export class FlexPlatformStack extends BaseStack {
       criticalAlarmNameSuffix:
         env === Environment.production ? CRITICAL_ALARM_ANNOTATION : undefined,
     });
-    const { criticalAction, warningAction } = alarmActions;
 
     const { restApi, appRoot } = this.#createRestApi(alarmActions);
 

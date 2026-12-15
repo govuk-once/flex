@@ -25,11 +25,11 @@ import {
 import type { Construct } from "constructs";
 
 import { BaseStack } from "../base";
+import { importAlarmActions } from "../constructs/alarms/actions";
 import {
   CRITICAL_ALARM_ANNOTATION,
   withAlarmSuffix,
 } from "../constructs/alarms/alarm-annotations";
-import { importAlarmActions } from "../constructs/alarms/actions";
 import { FlexPublicFunction } from "../constructs/lambda/flex-public-function";
 import { ENV_KEYS, PLATFORM_KEYS } from "../ssm-keys";
 import { getPlatformSmokeTestEntry } from "../utils/getEntry";
