@@ -81,7 +81,6 @@ Common scenarios you may encounter when verifying environment health. If you alr
 | Scenario                                                                | Likely cause                                                                                                                         | Next steps                                                                                                     |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Smoke test: Alarm firing                                                | The path under test is broken, or the smoke test itself is failing. A credential or configuration fault in the test is not an outage | Go to [Smoke Test](#smoke-test)                                                                                |
-| Smoke test: Alarm firing, no Slack notification                         | Expected behaviour. The alarm does not post into any Slack channels, so it must be checked manually                                  | Go to [Smoke Test](#smoke-test)                                                                                |
 | Smoke test: State is `OK`, but a domain error was reported              | A path the smoke test does not cover, such as another domain, a private gateway or a write endpoint                                  | Go to [Dependencies](#dependencies)                                                                            |
 | Latency mismatch: Integration p95 high, API Gateway stable              | Most likely the delay is downstream of Flex, a dependency rather than a platform issue                                               | Go to [External Service Outage](/docs/runbooks/external-service-outage.md)                                     |
 | Increase in `flex-fetch retrying request` logs, no alarms fired         | Potential issue with a dependency. Early warning signs before a threshold is breached                                                | Go to [Dependencies](#dependencies), then [External Service Outage](/docs/runbooks/external-service-outage.md) |
@@ -108,16 +107,16 @@ Each check can be read in order starting with the strongest signal first, stoppi
 
 This test proves a real endpoint (UDP `GET /v1/users/me`) with authentication via a public API Gateway works end-to-end. What this does not prove is verifying all domains (E.g. `dvla`, `uns`, etc), endpoints, private gateways and other endpoints work as intended, so this check cannot be trusted as the single source of truth to verify an environment's health and must be used alongside other checks to provide confidence.
 
-The smoke test runs every five minutes but the alarm operates within a 15 minute window. An alarm will only fire when 3 consecutive failures occur, so reading the recent history instead of a single alarm state is recommended for full visibility.
+The smoke test runs every minute and each alarm evaluates the last 3 minutes. An alarm only fires after 3 consecutive failures and posts to the critical Slack channel, so reading the recent history instead of a single alarm state is recommended for full visibility. Replace `udp` with another journey to check its probe.
 
 ```bash
 aws cloudwatch get-metric-statistics \
   --namespace Flex/SmokeTest \
   --metric-name SmokeTestSuccess \
-  --dimensions Name=Environment,Value=${STAGE} \
+  --dimensions Name=Environment,Value=${STAGE} Name=Journey,Value=udp \
   --start-time "$(date -u -v-2H +%FT%TZ)" \
   --end-time "$(date -u +%FT%TZ)" \
-  --period 300 \
+  --period 60 \
   --statistics Sum \
   --output table \
   --region eu-west-2
