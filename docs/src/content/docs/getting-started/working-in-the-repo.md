@@ -39,7 +39,7 @@ pnpm also has a built-in `deploy` command that does something unrelated, so alwa
 
 ## Getting a token
 
-A public route needs a bearer token in the `Authorization` header.
+A public route needs a bearer token in the `Authorization` header. These commands only print the token when you pass `--show-token`, and only in an interactive terminal outside CI.
 
 - `pnpm jwt` prints a token for a deployed stage and needs AWS credentials. See [Your first domain](/flex/getting-started/your-first-domain/#8-make-requests-by-hand).
 - `pnpm jwt:manual` prints a real `staging` token for the manual test user, so manual testing doesn't share a user with E2E tests. It needs AWS credentials.

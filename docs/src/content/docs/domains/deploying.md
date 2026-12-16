@@ -104,10 +104,10 @@ aws cloudformation describe-stacks \
 
 If you deploy with a different `STAGE`, set it yourself instead of working it out from `$USER`.
 
-Generate a token. The script prints some progress text and then the token, so copy just the token:
+Generate a token. The script only prints the token when you pass `--show-token`. It prints some progress text and then the token, so copy just the token:
 
 ```bash
-pnpm jwt
+pnpm jwt --show-token
 export TOKEN=<token>
 ```
 
@@ -128,7 +128,7 @@ Private routes can't be called this way. See [Private routes](/flex/domains/test
 
 `pnpm jwt` makes the right kind for the stage in `STAGE`, and uses `development` if it is not set. Stub tokens expire after one hour, so generate another when you get a `401`.
 
-In `staging`, `pnpm jwt` signs in as the E2E test user. To sign in as the separate manual test user instead, run `pnpm jwt:manual`, so your manual testing doesn't share a user with E2E tests.
+In `staging`, `pnpm jwt` signs in as the E2E test user. To sign in as the separate manual test user instead, run `pnpm jwt:manual --show-token`, so your manual testing doesn't share a user with E2E tests.
 
 See [How Flex works](/flex/introduction/how-flex-works/#2-authorizer) for how the authorizer checks a token.
 
