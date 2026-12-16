@@ -59,6 +59,16 @@ export const { config, route, routeContext } = domain({
           },
         },
       },
+      "/payment-data-aggregator/payments-query/:scenario": {
+        GET: {
+          public: {
+            name: "payments-query-scenario",
+            integrations: [],
+            resources: [],
+            response: PaymentsQueryResponseSchema,
+          },
+        },
+      },
       "/payment-data-aggregator/capi-claims": {
         GET: {
           public: {

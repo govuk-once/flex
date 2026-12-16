@@ -8,6 +8,6 @@ const endpoint = "GET /v1/payment-data-aggregator/payments-query";
 // eslint-disable-next-line @typescript-eslint/require-await
 export const handler = route(endpoint, async ({ auth, logger }) => {
   logger.info("payments-query GET called for user ", auth.userId);
-  const responseData = getTestData();
+  const responseData = getTestData("");
   return { status: status.OK, data: responseData };
 });

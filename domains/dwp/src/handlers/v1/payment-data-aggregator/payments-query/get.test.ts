@@ -6,7 +6,7 @@ import { getTestData } from "./get.test.data";
 
 describe("GET /v1/payment-data-aggregator/payments-query", () => {
   const endpoint = "/payment-data-aggregator/payments-query";
-  const compare = getTestData();
+  const compare = getTestData(undefined);
 
   it("returns 200 with collection of details", async ({ sdk }) => {
     const result = await handler(

@@ -12,11 +12,22 @@ export const Payment = z
       .regex(/^[a-zA-Z' ]*$/)
       .describe("Full name of the benefit"),
 
-    deductionAmount: z.string().regex(/^\d*$/).describe(""),
+    deductionAmount: z
+      .string()
+      .regex(/^(\d+(\.\d{1,2})?)?$/)
+      .optional()
+      .describe(""),
 
-    amount: z.string().regex(/^\d*$/).describe(""),
+    amount: z
+      .string()
+      .regex(/^(\d+(\.\d{1,2})?)?$/)
+      .describe(""),
 
-    awardAmount: z.string().regex(/^\d*$/).describe(""),
+    awardAmount: z
+      .string()
+      .regex(/^(\d+(\.\d{1,2})?)?$/)
+      .optional()
+      .describe(""),
 
     status: z
       .string()
@@ -36,9 +47,7 @@ export const Payment = z
   .describe("GovUK App DWP - A payment to a recipient");
 
 export const PaymentsQueryResponseSchema = z
-  .object({
-    data: z.array(Payment).describe("Container for the data"),
-  })
+  .array(Payment)
   .describe(
     "GovUK App DWP - A get request to fetch the award details details for benefit lines.",
   );
