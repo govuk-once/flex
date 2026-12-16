@@ -7,7 +7,10 @@ import { invalidJwt } from "../fixtures/auth";
 import { getStubTokenGenerator } from "../fixtures/StubTokenGenerator";
 import {
   type BaseTokenGenerator,
+  DEFAULT_TEST_USER,
   getTokenGenerator,
+  type TestUser,
+  TestUserError,
 } from "../fixtures/TokenGenerator";
 
 config({ quiet: true });
@@ -92,9 +95,17 @@ export default async function setup({
   );
 }
 
-export async function getJwtClient(stage: string): Promise<BaseTokenGenerator> {
+export async function getJwtClient(
+  stage: string,
+  user: TestUser = DEFAULT_TEST_USER,
+): Promise<BaseTokenGenerator> {
   if (stage === "staging" || stage === "production") {
-    return await getTokenGenerator(stage);
+    return await getTokenGenerator(stage, user);
+  }
+  if (user !== DEFAULT_TEST_USER) {
+    throw new TestUserError(
+      `Test user "${user}" needs a real stage (staging or production), but STAGE is "${stage}"`,
+    );
   }
   return await getStubTokenGenerator();
 }

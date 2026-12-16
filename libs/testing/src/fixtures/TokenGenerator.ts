@@ -214,21 +214,69 @@ const UserSecretSchema = z.object({
   totp: z.string(),
 });
 
+/** Test user name -> secret name under `/${stage}/flex-secret/`. */
+const TEST_USER_SECRETS = {
+  e2e: "e2e/test_user",
+  local: "local/test_user",
+} as const;
+
+export type TestUser = keyof typeof TEST_USER_SECRETS;
+
+export const DEFAULT_TEST_USER: TestUser = "e2e";
+
+/** Message is safe to show to the user: never contains secret values. */
+export class TestUserError extends Error {}
+
+const isTestUser = (value: string): value is TestUser =>
+  Object.hasOwn(TEST_USER_SECRETS, value);
+
+export function parseTestUser(value: string | undefined): TestUser {
+  if (!value) return DEFAULT_TEST_USER;
+  if (isTestUser(value)) return value;
+
+  throw new TestUserError(
+    `Unknown test user "${value}". Expected one of: ${Object.keys(TEST_USER_SECRETS).join(", ")}`,
+  );
+}
+
+async function getUserSecret(stage: string, user: TestUser) {
+  const secretName = `/${stage}/flex-secret/${TEST_USER_SECRETS[user]}`;
+
+  let raw: unknown;
+  try {
+    raw = await getSecret(secretName, { transform: "json" });
+  } catch (error) {
+    if (error instanceof Error && error.name === "ResourceNotFoundException") {
+      throw new TestUserError(`Secret not found: ${secretName}`, {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+
+  const parsed = UserSecretSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    throw new TestUserError(
+      `Secret ${secretName} is empty or not in the expected shape (email, password, totp)`,
+    );
+  }
+
+  return parsed.data;
+}
+
 export async function getTokenGenerator(
   stage: "staging" | "production",
+  user: TestUser = DEFAULT_TEST_USER,
 ): Promise<TokenGenerator> {
-  const [userSecretRaw, clientId, oneLoginEnvironment, authUrl, tokenUrl] =
+  const [userSecret, clientId, oneLoginEnvironment, authUrl, tokenUrl] =
     await Promise.all([
-      getSecret(`/${stage}/flex-secret/e2e/test_user`, {
-        transform: "json",
-      }),
+      getUserSecret(stage, user),
       getParameter(`/${stage}/flex-param/auth/client-id`),
       getParameter(`/${stage}/flex-param/auth/one-login-environment`),
       getParameter(`/${stage}/flex-param/auth/auth-url`),
       getParameter(`/${stage}/flex-param/auth/token-url`),
     ]);
-
-  const userSecret = UserSecretSchema.parse(userSecretRaw);
 
   return new TokenGenerator({
     email: userSecret.email,

@@ -10,4 +10,6 @@ export {
   getTokenGenerator,
   type JwtAuthConfig,
   type OneLoginAuthConfig,
+  parseTestUser,
+  TestUserError,
 } from "./fixtures/TokenGenerator";
