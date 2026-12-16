@@ -1,4 +1,5 @@
-import { Stack } from "aws-cdk-lib";
+import { Environment } from "@flex/utils";
+import { ArnFormat, Stack } from "aws-cdk-lib";
 import {
   AclCidr,
   AclTraffic,
@@ -16,11 +17,37 @@ import {
   TrafficDirection,
   Vpc,
 } from "aws-cdk-lib/aws-ec2";
-import { Effect, PolicyStatement, ServicePrincipal } from "aws-cdk-lib/aws-iam";
+import {
+  Effect,
+  PolicyStatement,
+  Role,
+  ServicePrincipal,
+} from "aws-cdk-lib/aws-iam";
 import { Key } from "aws-cdk-lib/aws-kms";
+import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
+import { Bucket } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 
 import { FlowLogBucket } from "../../constructs/s3/FlowLogBucket";
+
+// TODO: set the real ARN of the central log-delivery bucket before deploying.
+// It lives in the log-archive account; that bucket's policy already accepts
+// writes from this account's VPC flow log delivery. SSE-S3, so no destination
+// key is passed.
+const CENTRAL_LOG_DELIVERY_BUCKET_ARN =
+  "arn:aws:s3:::REPLACE-ME-central-log-delivery";
+
+// Shared field set so every flow log in the VPC records the same columns.
+const FLOW_LOG_FORMAT = [
+  LogFormat.ALL_DEFAULT_FIELDS,
+  LogFormat.VPC_ID,
+  LogFormat.SUBNET_ID,
+  LogFormat.INSTANCE_ID,
+  LogFormat.TCP_FLAGS,
+  LogFormat.PKT_SRC_ADDR,
+  LogFormat.PKT_DST_ADDR,
+  LogFormat.FLOW_DIRECTION,
+];
 
 function addInboundDenies90to100(prefix: string, nacl: NetworkAcl) {
   nacl.addEntry(`${prefix}DenyInboundSystemPortsTcp`, {
@@ -126,9 +153,18 @@ function applyPrivateIsolatedRules(scope: Construct, vpc: Vpc) {
   addInboundDenies90to100(prefix, privateIsolatedNacl);
 }
 
-// Enables VPC-wide flow logs to a dedicated, KMS-encrypted S3 bucket.
+// Enables VPC-wide flow logs. In development they go to the central
+// cross-account log-delivery bucket plus a CloudWatch copy (3-month
+// retention); everywhere else to the dedicated, KMS-encrypted in-account
+// bucket.
 function createFlowLogs(scope: Construct, vpc: IVpc) {
   const stack = Stack.of(scope);
+
+  // createVpc is only called by the persistent FlexCore stacks, so the stack
+  // name identifies the environment (vpc.test.ts runs a plain TestStack and
+  // must stay on the in-account branch).
+  const isDevelopment =
+    stack.stackName === `${Environment.development}-FlexCore`;
 
   const flowLogKey = new Key(scope, "FlowLogKey", {
     alias: "alias/flex-vpc-flow-logs-key",
@@ -156,25 +192,97 @@ function createFlowLogs(scope: Construct, vpc: IVpc) {
     }),
   );
 
+  // In development this bucket and key stay deployed but no longer receive
+  // logs (the flow log is re-pointed at the cross-account bucket below).
+  // They are deliberately not removed: the bucket holds a 365-day compliance
+  // object lock, so CloudFormation could not destroy it before retention
+  // expires.
   const { bucket } = new FlowLogBucket(scope, "FlowLogBucket", flowLogKey);
 
   vpc.addFlowLog("FlowLog", {
-    destination: FlowLogDestination.toS3(bucket, undefined, {
-      fileFormat: FlowLogFileFormat.PLAIN_TEXT,
-    }),
+    destination: isDevelopment
+      ? FlowLogDestination.toS3(
+          Bucket.fromBucketArn(
+            scope,
+            "CentralLogDeliveryBucket",
+            CENTRAL_LOG_DELIVERY_BUCKET_ARN,
+          ),
+          undefined,
+          { fileFormat: FlowLogFileFormat.PLAIN_TEXT },
+        )
+      : FlowLogDestination.toS3(bucket, undefined, {
+          fileFormat: FlowLogFileFormat.PLAIN_TEXT,
+        }),
     trafficType: FlowLogTrafficType.ALL,
     maxAggregationInterval: FlowLogMaxAggregationInterval.ONE_MINUTE,
-    logFormat: [
-      LogFormat.ALL_DEFAULT_FIELDS,
-      LogFormat.VPC_ID,
-      LogFormat.SUBNET_ID,
-      LogFormat.INSTANCE_ID,
-      LogFormat.TCP_FLAGS,
-      LogFormat.PKT_SRC_ADDR,
-      LogFormat.PKT_DST_ADDR,
-      LogFormat.FLOW_DIRECTION,
-    ],
+    logFormat: FLOW_LOG_FORMAT,
   });
+
+  if (isDevelopment) {
+    // Dedicated key (not the shared log-group key) so the EncryptLogGroups
+    // aspect skips this log group - the aspect only fills in undefined keys -
+    // while still carrying the grants flow-log delivery needs.
+    const flowLogCloudWatchKey = new Key(scope, "FlowLogCloudWatchKey", {
+      alias: "alias/flex-vpc-flow-logs-cloudwatch-key",
+      description: "KMS key for VPC flow log CloudWatch log group encryption",
+      enableKeyRotation: true,
+    });
+
+    flowLogCloudWatchKey.addToResourcePolicy(
+      new PolicyStatement({
+        sid: "AllowCloudWatchLogsUse",
+        effect: Effect.ALLOW,
+        principals: [
+          new ServicePrincipal(`logs.${stack.region}.amazonaws.com`),
+        ],
+        actions: [
+          "kms:Encrypt*",
+          "kms:Decrypt*",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*",
+        ],
+        resources: ["*"],
+        conditions: {
+          ArnLike: {
+            "kms:EncryptionContext:aws:logs:arn": stack.formatArn({
+              service: "logs",
+              resource: "log-group",
+              resourceName: "*",
+              arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+            }),
+          },
+        },
+      }),
+    );
+
+    const flowLogCloudWatchGroup = new LogGroup(
+      scope,
+      "FlowLogCloudWatchGroup",
+      {
+        logGroupName: `/vpc/flow-logs/${Environment.development}`,
+        retention: RetentionDays.THREE_MONTHS,
+        encryptionKey: flowLogCloudWatchKey,
+      },
+    );
+
+    // vpc-flow-logs.amazonaws.com delivers through this role; grantWrite also
+    // grants it the KMS use of the log group's CMK.
+    const flowLogCloudWatchRole = new Role(scope, "FlowLogCloudWatchRole", {
+      assumedBy: new ServicePrincipal("vpc-flow-logs.amazonaws.com"),
+    });
+    flowLogCloudWatchGroup.grantWrite(flowLogCloudWatchRole);
+
+    vpc.addFlowLog("FlowLogToCloudWatch", {
+      destination: FlowLogDestination.toCloudWatchLogs(
+        flowLogCloudWatchGroup,
+        flowLogCloudWatchRole,
+      ),
+      trafficType: FlowLogTrafficType.ALL,
+      maxAggregationInterval: FlowLogMaxAggregationInterval.ONE_MINUTE,
+      logFormat: FLOW_LOG_FORMAT,
+    });
+  }
 }
 
 export function createVpc(scope: Construct) {

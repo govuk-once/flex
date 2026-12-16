@@ -90,3 +90,95 @@ describe("VPC network ACLs", () => {
     },
   );
 });
+
+describe("VPC flow logs", () => {
+  interface FlowLogProps {
+    LogDestinationType: string;
+    LogDestination?: unknown;
+    TrafficType?: string;
+    MaxAggregationInterval?: number;
+    LogFormat?: string;
+  }
+
+  const findFlowLogs = (template: Template): FlowLogProps[] =>
+    Object.values(template.findResources("AWS::EC2::FlowLog")).map(
+      ({ Properties }) => Properties as FlowLogProps,
+    );
+
+  const synthFlexCore = (stackName: string): Template => {
+    const stack = new Stack(new App(), stackName, {
+      env: { account: "123456789012", region: "eu-west-2" },
+    });
+    createVpc(stack);
+    return Template.fromStack(stack);
+  };
+
+  it("outside development writes a single flow log to the in-account bucket", () => {
+    const template = synthFlexCore("staging-FlexCore");
+    const flowLogs = findFlowLogs(template);
+
+    expect(flowLogs).toHaveLength(1);
+    expect(flowLogs[0]).toEqual(
+      expect.objectContaining({ LogDestinationType: "s3" }),
+    );
+    // In-account managed bucket: a reference, not a literal ARN.
+    expect(typeof flowLogs[0]?.LogDestination).not.toBe("string");
+    template.resourceCountIs("AWS::Logs::LogGroup", 0);
+  });
+
+  it("in development writes one flow log to the central cross-account bucket and one to CloudWatch with 3-month retention", () => {
+    const template = synthFlexCore("development-FlexCore");
+    const flowLogs = findFlowLogs(template);
+
+    expect(flowLogs).toHaveLength(2);
+
+    const s3FlowLog = flowLogs.find(
+      ({ LogDestinationType }) => LogDestinationType === "s3",
+    );
+    // Cross-account bucket: a plain ARN, not a reference to a managed bucket.
+    expect(s3FlowLog?.LogDestination).toEqual(expect.stringContaining("arn:"));
+    // No BucketPolicy may be synthesized for the imported cross-account bucket.
+    const bucketPolicies = Object.values(
+      template.findResources("AWS::S3::BucketPolicy"),
+    ).map(({ Properties }) => Properties as { Bucket: unknown });
+    for (const { Bucket } of bucketPolicies) {
+      expect(Bucket).not.toBe(s3FlowLog?.LogDestination);
+    }
+
+    const cloudWatchFlowLog = flowLogs.find(
+      ({ LogDestinationType }) => LogDestinationType === "cloud-watch-logs",
+    );
+    expect(cloudWatchFlowLog).toBeDefined();
+
+    template.hasResourceProperties("AWS::Logs::LogGroup", {
+      LogGroupName: "/vpc/flow-logs/development",
+      RetentionInDays: 90,
+    });
+    template.resourceCountIs("AWS::Logs::LogGroup", 1);
+    // CMK-encrypted (the EncryptLogGroups aspect must not be what does it).
+    const logGroups = Object.values(
+      template.findResources("AWS::Logs::LogGroup"),
+    ).map(
+      ({ Properties }) =>
+        Properties as { LogGroupName: string; KmsKeyId?: unknown },
+    );
+    expect(logGroups[0]?.KmsKeyId).toBeDefined();
+  });
+
+  it.each(["development", "staging"])(
+    "the %s flow logs record all traffic aggregated every minute",
+    (envName) => {
+      const template = synthFlexCore(`${envName}-FlexCore`);
+
+      for (const flowLog of findFlowLogs(template)) {
+        expect(flowLog).toEqual(
+          expect.objectContaining({
+            TrafficType: "ALL",
+            MaxAggregationInterval: 60,
+          }),
+        );
+        expect(flowLog.LogFormat).toContain("${version}");
+      }
+    },
+  );
+});
