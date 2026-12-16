@@ -33,6 +33,9 @@ pnpm jwt --show-token
 # Generate a JWT against staging stack
 STAGE=staging pnpm jwt --show-token
 
+# Generate a JWT for the manual test user (staging)
+pnpm jwt:manual --show-token
+
 # Generate a playground JWT
 pnpm jwt:playground --show-token
 

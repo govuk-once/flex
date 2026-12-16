@@ -166,10 +166,11 @@ gds-cli aws once-bl-development-admin -l
 
 Most tasks need none. These matter when you deploy or run E2E tests:
 
-| Variable     | When needed                       | Description                                               |
-| ------------ | --------------------------------- | --------------------------------------------------------- |
-| `STAGE`      | Deployment, E2E tests, `pnpm jwt` | The stage to target. Defaults to `$USER` when you deploy. |
-| `AWS_REGION` | Deployment, E2E tests             | The AWS region. The GDS CLI sets it.                      |
+| Variable     | When needed                             | Description                                                                                 |
+| ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `STAGE`      | Deployment, E2E tests, `pnpm jwt`       | The stage to target. Defaults to `$USER` when you deploy.                                   |
+| `TEST_USER`  | `pnpm jwt` in `staging` or `production` | The test user to sign in as: `e2e` (default) or `local`. `pnpm jwt:manual` sets it for you. |
+| `AWS_REGION` | Deployment, E2E tests                   | The AWS region. The GDS CLI sets it.                                                        |
 
 Your personal stage name is `$USER` lowercased, with anything other than `a-z`, `0-9` and `-` removed, cut to 12 characters.
 

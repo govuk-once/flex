@@ -128,6 +128,8 @@ Private routes can't be called this way. See [Private routes](/flex/domains/test
 
 `pnpm jwt` makes the right kind for the stage in `STAGE`, and uses `development` if it is not set. Stub tokens expire after one hour, so generate another when you get a `401`.
 
+In `staging`, `pnpm jwt` signs in as the E2E test user. To sign in as the separate manual test user instead, run `pnpm jwt:manual`, so your manual testing doesn't share a user with E2E tests.
+
 See [How Flex works](/flex/introduction/how-flex-works/#2-authorizer) for how the authorizer checks a token.
 
 ## If it doesn't work

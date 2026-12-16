@@ -299,7 +299,7 @@ Deep-merges overrides into a base fixture shape and is used internally by `creat
 | [`createApi`](#createapi)                               | HTTP client factory for E2E tests                                          | [View](./src/fixtures/api.ts)                |
 | [`e2eEnvSchema`](#e2eenvschema)                         | Zod schema for E2E environment variables                                   | [View](./src/config/env.ts)                  |
 | `getStubTokenGenerator`, `getStubTokenGeneratorFromJWK` | Stub JWT generators for local/dev E2E runs, signing tokens from a stub key | [View](./src/fixtures/StubTokenGenerator.ts) |
-| `getTokenGenerator`, `createTokenGeneratorFromConfig`   | Real Cognito token generator for staging/production                        | [View](./src/fixtures/TokenGenerator.ts)     |
+| `getTokenGenerator`, `createTokenGeneratorFromConfig`   | Real Cognito token generator for staging/production (`user`: e2e/local)    | [View](./src/fixtures/TokenGenerator.ts)     |
 
 ---
 

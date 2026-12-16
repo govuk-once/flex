@@ -53,6 +53,7 @@ Credentials used exclusively for automated testing. Not present in production tr
 | E2E Private JWK | `/development/flex-secret/auth/e2e/private_jwk` | Private key for stub token signing | Development only |
 | Smoke Test User | `/${env}/flex-secret/smoke-test/user` | Smoke test user credentials | All environments |
 | E2E Test User | `/${stage}/flex-secret/e2e/test_user` | E2E test user credentials | Staging, Production |
+| Local Test User | `/${stage}/flex-secret/local/test_user` | Manual testing user credentials (`pnpm jwt:manual`), same shape as E2E Test User | Staging (empty in other stages) |
 
 **Rotation status:** No automated rotation. See [Category C](#category-c--test-and-e2e-secrets-proposed-manual-rotation).
 
@@ -184,7 +185,7 @@ The UNS secret shell is in the Flex AWS account (created by `flex-params`) but t
 
 | Attribute | Value |
 |-----------|-------|
-| Secrets | E2E Private JWK, Smoke Test User, E2E Test User |
+| Secrets | E2E Private JWK, Smoke Test User, E2E Test User, Local Test User |
 | Rotation interval | TBD — pending team agreement |
 | Mechanism | Manual or script-assisted |
 | Owner | Flex team |
@@ -358,9 +359,9 @@ Flex depends on credentials it does not own or cannot rotate. This section docum
    - The stub JWKS endpoint Lambda automatically serves the updated public key on next invocation.
    - Run E2E test suite against development to verify token signing works.
 
-2. **Smoke Test User / E2E Test User:**
+2. **Smoke Test User / E2E Test User / Local Test User:**
    - Coordinate with the identity provider (Cognito/OneLogin) to reset or regenerate test user credentials.
-   - Update the secret at `/${env}/flex-secret/smoke-test/user` or `/${stage}/flex-secret/e2e/test_user`.
+   - Update the secret at `/${env}/flex-secret/smoke-test/user`, `/${stage}/flex-secret/e2e/test_user` or `/${stage}/flex-secret/local/test_user`.
    - Run the full smoke test and E2E test suites to validate.
 
 3. Update the rotation log with the date and next rotation due date.

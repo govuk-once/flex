@@ -42,6 +42,7 @@ pnpm also has a built-in `deploy` command that does something unrelated, so alwa
 A public route needs a bearer token in the `Authorization` header.
 
 - `pnpm jwt` prints a token for a deployed stage and needs AWS credentials. See [Your first domain](/flex/getting-started/your-first-domain/#8-make-requests-by-hand).
+- `pnpm jwt:manual` prints a real `staging` token for the manual test user, so manual testing doesn't share a user with E2E tests. It needs AWS credentials.
 - `pnpm jwt:playground` prints a token for your own One Login test account and doesn't use AWS. Copy [`.env.playground.example`](https://github.com/govuk-once/flex/blob/main/.env.playground.example) to `.env`, fill it in and run the command. Git ignores `.env`, so never commit it. The script lists any missing values.
 
 ## Libraries have no build step
