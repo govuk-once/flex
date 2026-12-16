@@ -1,4 +1,4 @@
-import { Environment } from "@flex/utils";
+import { Environment, getEnvConfig } from "@flex/utils";
 import { ArnFormat, Stack } from "aws-cdk-lib";
 import {
   AclCidr,
@@ -29,6 +29,8 @@ import { Bucket } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 
 import { FlowLogBucket } from "../../constructs/s3/FlowLogBucket";
+
+const { env } = getEnvConfig();
 
 // The central log-delivery bucket, owned by the sandbox account. Its bucket
 // policy already accepts writes from this account's VPC flow log delivery,
@@ -161,11 +163,10 @@ function applyPrivateIsolatedRules(scope: Construct, vpc: Vpc) {
 function createFlowLogs(scope: Construct, vpc: IVpc) {
   const stack = Stack.of(scope);
 
-  // createVpc is only called by the persistent FlexCore stacks, so the stack
-  // name identifies the environment (vpc.test.ts runs a plain TestStack and
-  // must stay on the in-account branch).
-  const isDevelopment =
-    stack.stackName === `${Environment.development}-FlexCore`;
+  // Same resolution convention as stack.ts and the S3 constructs. Ephemeral
+  // stages also resolve to development, but they never deploy the FlexCore
+  // VPC, so this only matches the persistent development stack.
+  const isDevelopment = env === Environment.development;
 
   const flowLogKey = new Key(scope, "FlowLogKey", {
     alias: "alias/flex-vpc-flow-logs-key",

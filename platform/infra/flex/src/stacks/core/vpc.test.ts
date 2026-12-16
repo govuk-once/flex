@@ -1,8 +1,21 @@
 import { App, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createVpc } from "./vpc";
+import { loadInfra, TEST_ACCOUNT } from "../../__tests__/load-infra";
+
+// vpc.ts resolves the environment at import time via getEnvConfig(), so it is
+// imported dynamically after stubbing STAGE, like stack.test.ts does.
+const synthVpc = async (stage: string): Promise<Template> => {
+  await loadInfra(stage);
+  const { createVpc } = await import("./vpc");
+
+  const stack = new Stack(new App(), `${stage}-FlexCore`, {
+    env: { account: TEST_ACCOUNT, region: "eu-west-2" },
+  });
+  createVpc(stack);
+  return Template.fromStack(stack);
+};
 
 interface NaclEntry {
   NetworkAclId: { Ref: string };
@@ -34,12 +47,12 @@ describe("VPC network ACLs", () => {
         RuleAction === "allow",
     );
 
-  beforeAll(() => {
-    const stack = new Stack(new App(), "TestStack", {
-      env: { account: "123456789012", region: "eu-west-2" },
-    });
-    createVpc(stack);
-    template = Template.fromStack(stack);
+  beforeAll(async () => {
+    template = await synthVpc("development");
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
   });
 
   it.each([{ tier: "Public" }, { tier: "PrivateEgress" }])(
@@ -105,16 +118,12 @@ describe("VPC flow logs", () => {
       ({ Properties }) => Properties as FlowLogProps,
     );
 
-  const synthFlexCore = (stackName: string): Template => {
-    const stack = new Stack(new App(), stackName, {
-      env: { account: "123456789012", region: "eu-west-2" },
-    });
-    createVpc(stack);
-    return Template.fromStack(stack);
-  };
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
 
-  it("outside development writes a single flow log to the in-account bucket", () => {
-    const template = synthFlexCore("staging-FlexCore");
+  it("outside development writes a single flow log to the in-account bucket", async () => {
+    const template = await synthVpc("staging");
     const flowLogs = findFlowLogs(template);
 
     expect(flowLogs).toHaveLength(1);
@@ -126,8 +135,8 @@ describe("VPC flow logs", () => {
     template.resourceCountIs("AWS::Logs::LogGroup", 0);
   });
 
-  it("in development writes one flow log to the central cross-account bucket and one to CloudWatch with 3-month retention", () => {
-    const template = synthFlexCore("development-FlexCore");
+  it("in development writes one flow log to the central cross-account bucket and one to CloudWatch with 3-month retention", async () => {
+    const template = await synthVpc("development");
     const flowLogs = findFlowLogs(template);
 
     expect(flowLogs).toHaveLength(2);
@@ -167,8 +176,8 @@ describe("VPC flow logs", () => {
 
   it.each(["development", "staging"])(
     "the %s flow logs record all traffic aggregated every minute",
-    (envName) => {
-      const template = synthFlexCore(`${envName}-FlexCore`);
+    async (stage) => {
+      const template = await synthVpc(stage);
 
       for (const flowLog of findFlowLogs(template)) {
         expect(flowLog).toEqual(
