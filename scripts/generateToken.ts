@@ -1,3 +1,4 @@
+import { parseTestUser, TestUserError } from "@flex/testing/auth";
 import { getJwtClient } from "@flex/testing/e2e/setup";
 
 async function main() {
@@ -18,9 +19,11 @@ async function main() {
   }
 
   try {
-    console.log(`Initializing JwtClient for stage: ${stage}`);
+    const user = parseTestUser(process.env.TEST_USER);
 
-    const generator = await getJwtClient(stage);
+    console.log(`Initializing JwtClient for stage: ${stage}, user: ${user}`);
+
+    const generator = await getJwtClient(stage, user);
     const token = await generator.getToken();
 
     console.log("\n--------------------------------------------------");
@@ -35,7 +38,9 @@ async function main() {
   } catch (error) {
     console.error("\nError generating token:");
 
-    if (error instanceof Error) {
+    if (error instanceof TestUserError) {
+      console.error(error.message);
+    } else if (error instanceof Error) {
       if (
         error.name.includes("Credentials") ||
         error.message.includes("credentials")
