@@ -30,12 +30,13 @@ import { Construct } from "constructs";
 
 import { FlowLogBucket } from "../../constructs/s3/FlowLogBucket";
 
-// TODO: set the real ARN of the central log-delivery bucket before deploying.
-// It lives in the log-archive account; that bucket's policy already accepts
-// writes from this account's VPC flow log delivery. SSE-S3, so no destination
-// key is passed.
+// The central log-delivery bucket, owned by the sandbox account. Its bucket
+// policy already accepts writes from this account's VPC flow log delivery,
+// and it is SSE-S3 encrypted, so no destination key is passed. The bucket
+// lives in eu-west-2, the same region as the VPC (flow logs cannot be
+// delivered cross-region).
 const CENTRAL_LOG_DELIVERY_BUCKET_ARN =
-  "arn:aws:s3:::REPLACE-ME-central-log-delivery";
+  "arn:aws:s3:::gds-vpc-flow-logs-sandbox-bucket";
 
 // Shared field set so every flow log in the VPC records the same columns.
 const FLOW_LOG_FORMAT = [
