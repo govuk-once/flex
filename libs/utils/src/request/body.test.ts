@@ -36,6 +36,15 @@ describe("resolveRequestBody", () => {
     );
   });
 
+  it("reports why the body was rejected", () => {
+    expect(() => resolveRequestBody("{ invalid", schema)).toThrow(
+      expect.objectContaining({ reason: "malformed", fields: [] }),
+    );
+    expect(() => resolveRequestBody("{}", schema)).toThrow(
+      expect.objectContaining({ reason: "invalid", fields: ["key"] }),
+    );
+  });
+
   it("throws all caught errors as RequestBodyParseError", () => {
     const shouldThrow = z.object({ name: z.string() }).transform(() => {
       throw new Error("test error");

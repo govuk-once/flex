@@ -46,11 +46,15 @@ export function buildHandler<
     gateway.routes[key] as GatewayRouteHandler | undefined;
 
   const coreHandler: GatewayLambda = (event, ...rest) =>
-    runWithCorrelationId(extractCorrelationId(event.headers), () =>
-      handleRequest(event, ...rest),
-    );
+    runWithCorrelationId(extractCorrelationId(event.headers), () => {
+      logger.appendKeys({ api_request_id: event.requestContext.requestId });
+
+      return handleRequest(event, ...rest);
+    });
 
   const handleRequest: GatewayLambda = async (event) => {
+    let routeKey: RouteKeyOf<Config> | undefined;
+
     try {
       const inboundPath = stripPathPrefix(event.path, gatewayPathPrefix);
 
@@ -64,6 +68,8 @@ export function buildHandler<
       if (!route) {
         throw new createHttpError.NotFound("Route not found");
       }
+
+      routeKey = route.key;
 
       const handler = findRouteHandler(route.key);
 
@@ -103,6 +109,7 @@ export function buildHandler<
           });
           emitTelemetry(TelemetryEvent.response_validation_failed, {
             path: event.path,
+            route: route.key,
           });
           emitTelemetry(TelemetryEvent.service_gateway_error_returned, {
             status: 502,
@@ -120,7 +127,7 @@ export function buildHandler<
 
       return jsonResponse(result.status, result.data);
     } catch (error) {
-      return toGatewayErrorResponse(error);
+      return toGatewayErrorResponse(error, routeKey);
     } finally {
       clearTmp();
     }

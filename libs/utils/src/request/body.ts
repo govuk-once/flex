@@ -14,6 +14,7 @@ export function resolveRequestBody<T extends z.ZodType>(
   } catch (error) {
     throw new RequestBodyParseError(
       error instanceof ZodError ? error.message : "Invalid request body",
+      error,
     );
   }
 }

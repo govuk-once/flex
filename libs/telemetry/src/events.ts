@@ -31,6 +31,7 @@ export const TelemetryEventSchema = z.enum([
 
   // General
   "request_validation_failed",
+  "request_undeclared_input",
   "response_validation_failed",
   "error_thrown",
 ]);

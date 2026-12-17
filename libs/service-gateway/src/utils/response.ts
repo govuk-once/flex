@@ -41,6 +41,7 @@ export function toDownstreamErrorResponse(
 
 export function toGatewayErrorResponse(
   error: unknown,
+  route?: string,
 ): APIGatewayProxyResultV2 {
   const emitGatewayError = (status: number) => {
     emitTelemetry(TelemetryEvent.service_gateway_error_returned, { status });
@@ -52,6 +53,7 @@ export function toGatewayErrorResponse(
     logger.warn("Missing required headers", { headers });
     emitTelemetry(TelemetryEvent.request_validation_failed, {
       part: "headers",
+      ...(route && { route }),
     });
     emitGatewayError(statusCode);
 
@@ -62,17 +64,24 @@ export function toGatewayErrorResponse(
     const { errors, message, statusCode } = error;
 
     logger.warn("Invalid query parameters", { errors });
-    emitTelemetry(TelemetryEvent.request_validation_failed, { part: "query" });
+    emitTelemetry(TelemetryEvent.request_validation_failed, {
+      part: "query",
+      ...(route && { route }),
+    });
     emitGatewayError(statusCode);
 
     return jsonResponse(statusCode, { message, errors });
   }
 
   if (error instanceof RequestBodyParseError) {
-    const { message, statusCode } = error;
+    const { fields, message, reason, statusCode } = error;
 
-    logger.warn("Invalid request body", { message });
-    emitTelemetry(TelemetryEvent.request_validation_failed, { part: "body" });
+    logger.warn("Invalid request body", { message, reason, fields });
+    emitTelemetry(TelemetryEvent.request_validation_failed, {
+      part: "body",
+      reason,
+      ...(route && { route }),
+    });
     emitGatewayError(statusCode);
 
     return jsonResponse(statusCode, { message });
