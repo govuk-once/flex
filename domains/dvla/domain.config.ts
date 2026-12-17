@@ -5,6 +5,9 @@ import {
   CustomerVehicleSchema,
   CustomerVehiclesSchema,
   DriversLicenceSchema,
+  JwkSetSchema,
+  PaymentTokenQuerySchema,
+  PaymentTokenSchema,
   SessionSchema,
   ShareCodeResponseSchema,
   ShareCodeWithoutIdSchema,
@@ -25,6 +28,24 @@ export const { config, route, routeContext } = domain({
       scope: "stage",
     },
     encryptionKeyArn: { type: "kms", path: "/flex-secret/encryption-key" },
+    /**
+     * TODO: add `paymentTokenSigningKey` and `paymentTokenNonceKey` KMS
+     * resources (and to the payment-token route) once the keys exist and the
+     * platform can grant kms:Sign / kms:GenerateMac. Until then the route
+     * uses dev keys on personal and PR stages.
+     */
+  },
+  featureFlags: {
+    /**
+     * Personal and PR stages count as development for flags. Staging and
+     * production return 404 until the payment token KMS keys exist, rather
+     * than calling DVLA only to fail with a 500.
+     */
+    paymentTokenEnabled: {
+      description: "Serve GET /v1/customer/payment-token",
+      default: false,
+      environments: ["development"],
+    },
   },
   integrations: {
     dvlaUnlinkUser: {
@@ -48,6 +69,12 @@ export const { config, route, routeContext } = domain({
       target: "dvla",
       route: "GET /v1/vehicle-enquiry/*",
       response: VehicleSchema,
+    },
+    dvlaGetWellKnownJwk: {
+      type: "gateway",
+      target: "dvla",
+      route: "GET /v1/well-known-jwks",
+      response: JwkSetSchema,
     },
     udpGetLinkingId: {
       type: "domain",
@@ -113,6 +140,23 @@ export const { config, route, routeContext } = domain({
             ],
             resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
             response: CustomerVehicleSchema,
+          },
+        },
+      },
+      "/customer/payment-token": {
+        GET: {
+          public: {
+            name: "get-customer-payment-token",
+            integrations: [
+              "dvlaAuthenticate",
+              "dvlaGetCustomerVehicles",
+              "dvlaGetWellKnownJwk",
+              "udpGetLinkingId",
+            ],
+            query: PaymentTokenQuerySchema,
+            featureFlags: ["paymentTokenEnabled"],
+            resources: ["flexPrivateGatewayUrl", "encryptionKeyArn"],
+            response: PaymentTokenSchema,
           },
         },
       },

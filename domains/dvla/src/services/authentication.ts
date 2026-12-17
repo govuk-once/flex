@@ -14,7 +14,9 @@ type CommonDvlaContext =
     >
   | InferRouteContext<
       typeof config,
-      "POST /v1/share-code/:id/cancel" | "GET /v1/customer/vehicle/:id"
+      | "POST /v1/share-code/:id/cancel"
+      | "GET /v1/customer/vehicle/:id"
+      | "GET /v1/customer/payment-token"
     >;
 
 type UnlinkContext = InferRouteContext<
