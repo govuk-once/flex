@@ -174,6 +174,56 @@ describe("VPC flow logs", () => {
     expect(logGroups[0]?.KmsKeyId).toBeDefined();
   });
 
+  // Every field available up to VPC Flow Logs version 5 (the default fields
+  // are version 2), which the threat-detection team requires.
+  const V5_FIELDS = [
+    "version",
+    "account-id",
+    "interface-id",
+    "srcaddr",
+    "dstaddr",
+    "srcport",
+    "dstport",
+    "protocol",
+    "packets",
+    "bytes",
+    "start",
+    "end",
+    "action",
+    "log-status",
+    "vpc-id",
+    "subnet-id",
+    "instance-id",
+    "tcp-flags",
+    "type",
+    "pkt-srcaddr",
+    "pkt-dstaddr",
+    "region",
+    "az-id",
+    "sublocation-type",
+    "sublocation-id",
+    "pkt-src-aws-service",
+    "pkt-dst-aws-service",
+    "flow-direction",
+    "traffic-path",
+  ];
+
+  it.each(["development", "staging"])(
+    "the %s flow logs record every field up to version 5 and nothing newer",
+    async (stage) => {
+      const template = await synthVpc(stage);
+
+      for (const flowLog of findFlowLogs(template)) {
+        const fields = (flowLog.LogFormat ?? "").match(/\$\{([a-z0-9-]+)\}/g);
+
+        expect(fields).toHaveLength(V5_FIELDS.length);
+        expect(fields).toEqual(
+          expect.arrayContaining(V5_FIELDS.map((field) => `\${${field}}`)),
+        );
+      }
+    },
+  );
+
   it.each(["development", "staging"])(
     "the %s flow logs record all traffic aggregated every minute",
     async (stage) => {

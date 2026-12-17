@@ -40,16 +40,34 @@ const { env } = getEnvConfig();
 const CENTRAL_LOG_DELIVERY_BUCKET_ARN =
   "arn:aws:s3:::gds-vpc-flow-logs-sandbox-bucket";
 
-// Shared field set so every flow log in the VPC records the same columns.
+// Shared field set so every flow log in the VPC records the same columns:
+// every field available up to VPC Flow Logs version 5, in the order AWS
+// documents them (the threat-detection team requires the full v1-v5 set).
+// Later-version fields (ECS/EKS metadata, tags, next-hop) are deliberately
+// excluded.
 const FLOW_LOG_FORMAT = [
+  // Version 2: the default fields, expanded by CDK to
+  // version account-id interface-id srcaddr dstaddr srcport dstport protocol
+  // packets bytes start end action log-status
   LogFormat.ALL_DEFAULT_FIELDS,
+  // Version 3
   LogFormat.VPC_ID,
   LogFormat.SUBNET_ID,
   LogFormat.INSTANCE_ID,
   LogFormat.TCP_FLAGS,
+  LogFormat.TRAFFIC_TYPE,
   LogFormat.PKT_SRC_ADDR,
   LogFormat.PKT_DST_ADDR,
+  // Version 4
+  LogFormat.REGION,
+  LogFormat.AZ_ID,
+  LogFormat.SUBLOCATION_TYPE,
+  LogFormat.SUBLOCATION_ID,
+  // Version 5
+  LogFormat.PKT_SRC_AWS_SERVICE,
+  LogFormat.PKT_DST_AWS_SERVICE,
   LogFormat.FLOW_DIRECTION,
+  LogFormat.TRAFFIC_PATH,
 ];
 
 function addInboundDenies90to100(prefix: string, nacl: NetworkAcl) {
