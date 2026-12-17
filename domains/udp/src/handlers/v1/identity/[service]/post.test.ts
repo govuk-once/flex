@@ -15,9 +15,10 @@ import { beforeAll, beforeEach, describe, expect, vi } from "vitest";
 import { handler } from "./post";
 
 const MOCK_DVLA_JWT_ISSUER = "https://govuk-app-external-ui.dvla.gov.uk";
+const FIRST_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/first-key";
+const SECOND_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/second-key";
 
 const { mockKmsSend } = vi.hoisted(() => {
-  process.env.decyrptionKey = "mock-kms-key-id";
   process.env.KMS_KEY_ID = "mock-kms-key-id";
   process.env.AWS_REGION = "eu-west-1";
 
@@ -32,7 +33,9 @@ vi.mock("@aws-sdk/client-kms", () => {
       send = mockKmsSend;
     },
     DecryptCommand: class {
-      constructor(public args: { CiphertextBlob?: Uint8Array }) {}
+      constructor(
+        public args: { CiphertextBlob?: Uint8Array; KeyId?: string },
+      ) {}
     },
   };
 });
@@ -160,36 +163,38 @@ describe("POST /v1/identity/:service", () => {
   const jwksPath = "/well-known-jwks";
 
   interface MockCommand {
-    args?: { CiphertextBlob?: Uint8Array };
+    args?: { CiphertextBlob?: Uint8Array; KeyId?: string };
     CiphertextBlob?: Uint8Array;
   }
+
+  const decryptWithMockKmsKey = (command: MockCommand) => {
+    const ciphertextBlob =
+      command.args?.CiphertextBlob ?? command.CiphertextBlob;
+
+    if (!ciphertextBlob) {
+      throw new Error(
+        "Mock Error: CiphertextBlob was missing in KMS DecryptCommand",
+      );
+    }
+
+    const decryptedCek = nodeCrypto.privateDecrypt(
+      {
+        key: kmsPrivateKey,
+        padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: "sha1",
+      },
+      Buffer.from(ciphertextBlob),
+    );
+
+    return Promise.resolve({
+      Plaintext: new Uint8Array(decryptedCek),
+    });
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockKmsSend.mockImplementation((command: MockCommand) => {
-      const ciphertextBlob =
-        command.args?.CiphertextBlob ?? command.CiphertextBlob;
-
-      if (!ciphertextBlob) {
-        throw new Error(
-          "Mock Error: CiphertextBlob was missing in KMS DecryptCommand",
-        );
-      }
-
-      const decryptedCek = nodeCrypto.privateDecrypt(
-        {
-          key: kmsPrivateKey,
-          padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING,
-          oaepHash: "sha1",
-        },
-        Buffer.from(ciphertextBlob),
-      );
-
-      return Promise.resolve({
-        Plaintext: new Uint8Array(decryptedCek),
-      });
-    });
+    mockKmsSend.mockImplementation(decryptWithMockKmsKey);
   });
 
   it("returns 403 Forbidden when service is not DVLA", async ({ sdk }) => {
@@ -248,6 +253,81 @@ describe("POST /v1/identity/:service", () => {
 
     expect(result.statusCode).toBe(201);
     expect(mockKmsSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 201 when the linking token is encrypted to the second listed key", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash);
+
+    // KMS rejects ciphertext that was encrypted to a different key
+    mockKmsSend.mockImplementation((command: MockCommand) =>
+      command.args?.KeyId === SECOND_KEY_ARN
+        ? decryptWithMockKmsKey(command)
+        : Promise.reject(new Error("InvalidCiphertextException")),
+    );
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    http
+      .gateway("udp")
+      .get(`/identity/${dvlaService}`, {
+        headers: { "User-Id": userId },
+      })
+      .reply(404);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`)
+      .reply(201);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(201);
+    expect(
+      mockKmsSend.mock.calls.map(
+        (call) => (call[0] as MockCommand).args?.KeyId,
+      ),
+    ).toEqual([FIRST_KEY_ARN, SECOND_KEY_ARN]);
+  });
+
+  it("returns 400 Bad Request when the linking token is not encrypted to any listed key", async ({
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash);
+
+    mockKmsSend.mockRejectedValue(new Error("InvalidCiphertextException"));
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(400);
+    expect(mockKmsSend).toHaveBeenCalledTimes(2);
   });
 
   it("returns 401 Unauthorized when the DVLA linking token has expired", async ({

@@ -212,20 +212,23 @@ Declare AWS-managed values that the platform provisions and injects into the Lam
 
 ### Types
 
-| Type            | Service             | Resolution | Environment Variable | Context value          |
-| --------------- | ------------------- | ---------- | -------------------- | ---------------------- |
-| `"kms"`         | KMS                 | Deploy     | Key ARN              | Key ARN                |
-| `"secret"`      | Secrets Manager     | Runtime    | Secret name          | Decrypted secret value |
-| `"ssm"`         | SSM Parameter Store | Deploy     | Parameter value      | Parameter value        |
-| `"ssm:runtime"` | SSM Parameter Store | Runtime    | Parameter name       | Parameter value        |
+| Type            | Service                  | Resolution | Environment Variable     | Context value            |
+| --------------- | ------------------------ | ---------- | ------------------------ | ------------------------ |
+| `"kms"`         | KMS                      | Deploy     | Key ARN                  | Key ARN                  |
+| `"kms:list"`    | SSM Parameter Store, KMS | Deploy     | Comma separated key ARNs | Comma separated key ARNs |
+| `"secret"`      | Secrets Manager          | Runtime    | Secret name              | Decrypted secret value   |
+| `"ssm"`         | SSM Parameter Store      | Deploy     | Parameter value          | Parameter value          |
+| `"ssm:runtime"` | SSM Parameter Store      | Runtime    | Parameter name           | Parameter value          |
+
+A `"kms:list"` resource points at an SSM parameter holding a comma separated list of KMS key ARNs, without spaces. The function is granted `kms:Decrypt` on every key in the list, which lets a key be rotated by listing the old and new keys side by side.
 
 Deploy-time resources have their resolved values baked into the Lambda environment at deployment. Runtime resources store the resource name in the environment variable and the handler middleware is where the value is resolved.
 
 ### Options
 
-| Name    | Supports                             | Values                     | Default         | Description                                                        |
-| ------- | ------------------------------------ | -------------------------- | --------------- | ------------------------------------------------------------------ |
-| `scope` | `"secret"`, `"ssm"`, `"ssm:runtime"` | `"environment"`, `"stage"` | `"environment"` | Includes stage name alongside the environment in the resource path |
+| Name    | Supports                                           | Values                     | Default         | Description                                                        |
+| ------- | -------------------------------------------------- | -------------------------- | --------------- | ------------------------------------------------------------------ |
+| `scope` | `"secret"`, `"ssm"`, `"ssm:runtime"`, `"kms:list"` | `"environment"`, `"stage"` | `"environment"` | Includes stage name alongside the environment in the resource path |
 
 See [With Resources](/docs/domain-development.md#with-resources) for an example.
 

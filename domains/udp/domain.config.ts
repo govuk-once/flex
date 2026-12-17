@@ -31,10 +31,9 @@ export const { config, route, routeContext } = domain({
       scope: "stage",
     },
     encryptionKey: { type: "kms", path: "/flex-secret/encryption-key" },
-    decyrptionKey: {
-      type: "kms",
-      path: "/third-party-encryption-key",
-      scope: "stage",
+    thirdPartyEncryptionKeyArns: {
+      type: "kms:list",
+      path: "/flex-param/third-party-encryption/key-arns",
     },
     udpNotificationSecret: {
       type: "secret",
@@ -135,7 +134,7 @@ export const { config, route, routeContext } = domain({
             name: "create-service-identity-link",
             resources: [
               "privateGatewayUrl",
-              "decyrptionKey",
+              "thirdPartyEncryptionKeyArns",
               "sessionHashKey",
               "dvlaJwtIssuer",
             ],

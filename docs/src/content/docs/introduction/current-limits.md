@@ -10,7 +10,7 @@ Flex is still growing, so these are limits of the platform today and not permane
 ## Limits
 
 - **Synchronous HTTP only.** Domains have no queue, event, schedule or cron surface. Anything asynchronous needs a conversation with the [Flex platform team](https://gds.slack.com/archives/C09H3EPRQJJ) or a redesign around request and response.
-- **No domain-owned persistence.** Domain config can declare only `ssm`, `ssm:runtime`, `secret` and `kms` resources. There is no DynamoDB or S3 for domains. State has to live with a partner service behind a gateway, or be derived on each request. See [Storing user data](#storing-user-data).
+- **No domain-owned persistence.** Domain config can declare only `ssm`, `ssm:runtime`, `secret`, `kms` and `kms:list` resources. There is no DynamoDB or S3 for domains. State has to live with a partner service behind a gateway, or be derived on each request. See [Storing user data](#storing-user-data).
 - **No per-domain rate limits, quotas or caching.** CloudFront and API Gateway caching are disabled until there is a platform strategy. The only rate limit is the global per-IP rule at the edge.
 - **Private routes carry no user identity.** The caller must pass an explicit user id header.
 - **Log levels are ignored in `production`.** It always logs at `INFO`, so debug logging can't be turned on there. Other stages honour the setting.

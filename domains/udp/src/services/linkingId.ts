@@ -18,7 +18,33 @@ interface DvlaJwtPayload extends jose.JWTPayload {
 const kmsClient = new KMSClient({
   region: process.env.AWS_REGION,
 });
-const KMS_KEY_ID = process.env.decyrptionKey;
+
+async function decryptContentEncryptionKey(
+  encryptedKey: Buffer,
+  keyArns: readonly string[],
+) {
+  let lastError: unknown;
+
+  // Two keys are listed when rotation is in progress. KMS will still reject the wrong key
+  // so we catch throws and continue until success or we've tried all the keys
+  for (const keyArn of keyArns) {
+    try {
+      const { Plaintext } = await kmsClient.send(
+        new DecryptCommand({
+          KeyId: keyArn,
+          CiphertextBlob: encryptedKey,
+          EncryptionAlgorithm: "RSAES_OAEP_SHA_1",
+        }),
+      );
+
+      return Plaintext;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError;
+}
 
 async function decryptJweToken(
   jweToken: string,
@@ -54,17 +80,15 @@ async function decryptJweToken(
      */
     ctx.logger.info("Extracting and decrypting JWE CEK via AWS KMS...");
 
-    /** Send the encrypted CEK segment to AWS KMS to decrypt via RSA-OAEP (SHA-1) */
-    const ciphertextBuffer = Buffer.from(encryptedCekB64, "base64url");
-    const decryptCommand = new DecryptCommand({
-      KeyId: KMS_KEY_ID,
-      CiphertextBlob: ciphertextBuffer,
-      EncryptionAlgorithm: "RSAES_OAEP_SHA_1",
-    });
+    const rawDecryptedCek = await decryptContentEncryptionKey(
+      Buffer.from(encryptedCekB64, "base64url"),
+      ctx.resources.thirdPartyEncryptionKeyArns
+        .split(",")
+        .map((keyArn) => keyArn.trim())
+        .filter(Boolean),
+    );
 
-    const kmsResponse = await kmsClient.send(decryptCommand);
-
-    if (!kmsResponse.Plaintext) {
+    if (!rawDecryptedCek) {
       ctx.logger.error(
         "KMS Decrypt returned an empty Plaintext CEK payload unexpectedly.",
       );
@@ -73,8 +97,6 @@ async function decryptJweToken(
       );
     }
 
-    /** Import the raw decrypted key bytes as a native AES-GCM crypto key */
-    const rawDecryptedCek = kmsResponse.Plaintext;
     const aesKey = await crypto.subtle.importKey(
       "raw",
       Buffer.from(rawDecryptedCek),
