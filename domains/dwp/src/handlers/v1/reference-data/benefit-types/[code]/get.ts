@@ -8,7 +8,9 @@ const endpoint = "GET /v1/reference-data/benefit-types/:code";
 
 // eslint-disable-next-line @typescript-eslint/require-await
 export const handler = route(endpoint, async ({ auth, pathParams, logger }) => {
-  logger.info("benefit-types GET called for user ", auth.userId);
+  logger.info(
+    `benefit-types GET called for user ${auth.userId} with code ${pathParams.code}`,
+  );
 
   const responseData = getTestData();
   const response: BenefitType[] = responseData.filter(

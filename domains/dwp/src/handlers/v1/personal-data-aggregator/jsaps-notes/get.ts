@@ -7,7 +7,7 @@ const endpoint = "GET /v1/personal-data-aggregator/jsaps-notes";
 
 // eslint-disable-next-line @typescript-eslint/require-await
 export const handler = route(endpoint, async ({ auth, logger }) => {
-  logger.info("jsaps-notes GET called for user ", auth.userId);
+  logger.info(`jsaps-notes GET called for user ${auth.userId}`);
   const responseData = getTestData();
   return { status: status.OK, data: responseData };
 });
