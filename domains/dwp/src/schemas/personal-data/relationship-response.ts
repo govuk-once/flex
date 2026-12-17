@@ -12,7 +12,7 @@ export const Relations = z
   })
   .describe("GovUK App DWP - A relation's details");
 
-export const Relationships = z
+export const RelationshipsSchema = z
   .object({
     pab: z.array(Relations),
     partner: z.array(Relations),
@@ -20,10 +20,4 @@ export const Relationships = z
   })
   .describe("GovUK App DWP - A customers' relationships");
 
-export const RelationshipResponseSchema = z
-  .object({
-    data: Relationships,
-  })
-  .describe("GovUK App DWP - A container for the relationships");
-
-export type RelationshipResponse = z.infer<typeof RelationshipResponseSchema>;
+export type RelationshipResponse = z.infer<typeof RelationshipsSchema>;

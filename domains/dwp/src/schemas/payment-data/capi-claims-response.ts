@@ -40,9 +40,7 @@ export const CAPIClaimDetails = z
   .describe("GovUK App DWP - details of a CAPI Claim");
 
 export const CAPIClaimsResponseSchema = z
-  .object({
-    data: z.array(CAPIClaimDetails),
-  })
+  .array(CAPIClaimDetails)
   .describe(
     "GovUK App DWP - A get request to fetch the CAPI claims details for benefit lines.",
   );

@@ -38,11 +38,7 @@ export const ClaimsDataSchema = z
   .describe("GovUK App DWP - collection of claims for a claim type");
 
 export const AwardAggregatorResponseSchema = z
-  .object({
-    data: z
-      .array(ClaimsDataSchema)
-      .describe("Collection of claims types and their associated claims"),
-  })
+  .array(ClaimsDataSchema)
   .describe("GovUK App DWP - A get request to fetch Citizen's active awards.");
 
 export type AwardAggregatorResponse = z.infer<

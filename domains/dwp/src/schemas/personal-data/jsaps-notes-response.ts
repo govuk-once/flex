@@ -8,9 +8,7 @@ export const JSAPSNotesDetails = z
   .describe("GovUK App DWP - A customers' JSAPS Notes");
 
 export const JSAPSNotesResponseSchema = z
-  .object({
-    data: z.array(JSAPSNotesDetails),
-  })
+  .array(JSAPSNotesDetails)
   .describe("GovUK App DWP - A container for the JSAPS Notes");
 
 export type JSAPSNotesResponse = z.infer<typeof JSAPSNotesResponseSchema>;
