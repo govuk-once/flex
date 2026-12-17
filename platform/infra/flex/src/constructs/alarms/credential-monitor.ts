@@ -16,6 +16,7 @@ import {
 import type { IFunction } from "aws-cdk-lib/aws-lambda";
 import { Construct } from "constructs";
 
+import { withAlarmSuffix } from "./alarm-annotations";
 import { BaseAlarmsProps } from "./types";
 
 export interface CredentialMonitorAlarmsProps extends BaseAlarmsProps {
@@ -51,6 +52,7 @@ export class CredentialMonitorAlarms extends Construct {
       monitorFunction,
       alarmNamePrefix,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     } = props;
 
@@ -152,8 +154,12 @@ export class CredentialMonitorAlarms extends Construct {
     ];
 
     definitions.forEach((definition) => {
+      const baseName = `${alarmNamePrefix}-${definition.nameSuffix}`;
       const alarm = new Alarm(this, definition.id, {
-        alarmName: `${alarmNamePrefix}-${definition.nameSuffix}`,
+        alarmName:
+          definition.action === criticalAction
+            ? withAlarmSuffix(baseName, criticalAlarmNameSuffix)
+            : baseName,
         alarmDescription: definition.description,
         metric: definition.metric,
         threshold: definition.threshold,

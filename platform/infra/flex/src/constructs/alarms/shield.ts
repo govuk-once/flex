@@ -8,6 +8,7 @@ import {
 } from "aws-cdk-lib/aws-cloudwatch";
 import { Construct } from "constructs";
 
+import { withAlarmSuffix } from "./alarm-annotations";
 import { BaseAlarmsProps } from "./types";
 
 export interface ShieldAlarmsProps extends BaseAlarmsProps {
@@ -21,8 +22,13 @@ export class ShieldAlarms extends Construct {
   constructor(scope: Construct, id: string, props: ShieldAlarmsProps) {
     super(scope, id);
 
-    const { resourceArn, criticalAction, warningAction, alarmNamePrefix } =
-      props;
+    const {
+      resourceArn,
+      criticalAction,
+      criticalAlarmNameSuffix,
+      warningAction,
+      alarmNamePrefix,
+    } = props;
 
     const dimensions = { ResourceArn: resourceArn };
 
@@ -32,7 +38,10 @@ export class ShieldAlarms extends Construct {
     // work: global.ts pins it, and a new logical ID with the same alarm name
     // has CloudFormation delete the alarm it just created during cleanup
     this.ddosDetectedAlarm = new Alarm(this, "DDoSDetected", {
-      alarmName: `${alarmNamePrefix}-ddos-detected-v2`,
+      alarmName: withAlarmSuffix(
+        `${alarmNamePrefix}-ddos-detected-v2`,
+        criticalAlarmNameSuffix,
+      ),
       alarmDescription:
         "Critical: UNDER ATTACK: Shield Advanced has detected a DDoS attack against the CloudFront distribution.",
       metric: new Metric({

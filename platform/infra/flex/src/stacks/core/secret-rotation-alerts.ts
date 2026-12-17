@@ -10,12 +10,17 @@ const { env } = getEnvConfig();
 
 interface SecretRotationAlertsProps {
   criticalTopic: Topic;
+  criticalAlarmNameSuffix?: string;
   warningAction: IAlarmAction;
 }
 
 export function createSecretRotationFailureAlert(
   scope: Construct,
-  { criticalTopic, warningAction }: SecretRotationAlertsProps,
+  {
+    criticalTopic,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: SecretRotationAlertsProps,
 ) {
   const secretId = EventField.fromPath("$.detail.additionalEventData.SecretId");
   const eventName = EventField.fromPath("$.detail.eventName");
@@ -36,6 +41,7 @@ export function createSecretRotationFailureAlert(
     title: `Secret rotation failed in ${env}`,
     description: `Secrets Manager reported \`${eventName}\` for \`${secretId}\`. The secret keeps its current value and Secrets Manager may retry, so this can repeat. Check the rotation Lambda logs, then follow the leaked secret runbook to rotate manually if needed.`,
     criticalTopic,
+    criticalAlarmNameSuffix,
     warningAction,
   });
 }

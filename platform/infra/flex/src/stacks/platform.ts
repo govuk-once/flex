@@ -28,6 +28,7 @@ import type { Construct } from "constructs";
 
 import { BaseStack } from "../base";
 import { importAlarmActions } from "../constructs/alarms/actions";
+import { CRITICAL_ALARM_ANNOTATION } from "../constructs/alarms/alarm-annotations";
 import { ApiGatewayAlarms } from "../constructs/alarms/api-gateway";
 import { AuthFailureAlarms } from "../constructs/alarms/auth-failure";
 import { JourneyAlarms } from "../constructs/alarms/journeys";
@@ -147,7 +148,11 @@ export class FlexPlatformStack extends BaseStack {
     });
   }
 
-  #createRestApi({ criticalAction, warningAction }: AlarmActionProps) {
+  #createRestApi({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const accessLogGroup = new LogGroup(this, "ApiAccessLogs", {
       retention: RetentionDays.ONE_YEAR,
     });
@@ -213,6 +218,7 @@ export class FlexPlatformStack extends BaseStack {
     new ApiGatewayAlarms(this, "GatewayAlarms", {
       alarmNamePrefix: `${stage}-apigw`,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       api: restApi,
     });
@@ -221,6 +227,7 @@ export class FlexPlatformStack extends BaseStack {
       alarmNamePrefix: `${stage}-apigw`,
       accessLogGroup,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -228,6 +235,7 @@ export class FlexPlatformStack extends BaseStack {
       alarmNamePrefix: `${stage}-journey`,
       accessLogGroup,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -240,7 +248,11 @@ export class FlexPlatformStack extends BaseStack {
   #createServiceGateways(
     gatewaysResource: IResource,
     serviceGatewayConfigs: readonly ValidatedGatewayConfig[],
-    { criticalAction, warningAction }: AlarmActionProps,
+    {
+      criticalAction,
+      criticalAlarmNameSuffix,
+      warningAction,
+    }: AlarmActionProps,
   ) {
     if (serviceGatewayConfigs.length === 0) return [];
 
@@ -258,12 +270,17 @@ export class FlexPlatformStack extends BaseStack {
         gatewaysResource,
         importValue: (key) => this.import(key),
         criticalAction,
+        criticalAlarmNameSuffix,
         warningAction,
       }),
     );
   }
 
-  #createPrivateRestApi({ criticalAction, warningAction }: AlarmActionProps) {
+  #createPrivateRestApi({
+    criticalAction,
+    criticalAlarmNameSuffix,
+    warningAction,
+  }: AlarmActionProps) {
     const apiGatewayEndpoint = this.importInterfaceVpcEndpoint(
       ENV_KEYS.VpcEApiGateway,
     );
@@ -346,6 +363,7 @@ export class FlexPlatformStack extends BaseStack {
     new ApiGatewayAlarms(this, "PrivateGatewayAlarms", {
       alarmNamePrefix: `${stage}-apigw-private`,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       api: privateGateway,
       authFailureAccessLogGroup: accessLogGroup,
@@ -362,6 +380,7 @@ export class FlexPlatformStack extends BaseStack {
   #createWebAcl({
     restApiStageArn,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   }: { restApiStageArn: string } & AlarmActionProps) {
     const originVerifySecret = new Secret(this, "OriginVerifySecret", {
@@ -484,6 +503,7 @@ export class FlexPlatformStack extends BaseStack {
       webAclMetricName,
       managedRuleMetricNames: ["ALL"],
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
     });
 
@@ -508,34 +528,29 @@ export class FlexPlatformStack extends BaseStack {
       },
     });
 
-    const { criticalAction, warningAction } = importAlarmActions(this, {
+    const alarmActions = importAlarmActions(this, {
       criticalTopicArn: this.import(ENV_KEYS.TopicCriticalAlarms),
       warningTopicArn: this.import(ENV_KEYS.TopicWarningAlarms),
+      criticalAlarmNameSuffix:
+        env === Environment.production ? CRITICAL_ALARM_ANNOTATION : undefined,
     });
 
-    const { restApi, appRoot } = this.#createRestApi({
-      criticalAction,
-      warningAction,
-    });
+    const { restApi, appRoot } = this.#createRestApi(alarmActions);
 
     const { originVerifySecret } = this.#createWebAcl({
       restApiStageArn: restApi.deploymentStage.stageArn,
-      criticalAction,
-      warningAction,
+      ...alarmActions,
     });
 
-    const authorizerFn = this.#getAuthorizerFunction({
-      criticalAction,
-      warningAction,
-    });
+    const authorizerFn = this.#getAuthorizerFunction(alarmActions);
 
     const { domainsRoot, gatewaysRoot, privateGateway, privateGatewayUrl } =
-      this.#createPrivateRestApi({ criticalAction, warningAction });
+      this.#createPrivateRestApi(alarmActions);
 
     this.privateRouteBindings = this.#createServiceGateways(
       gatewaysRoot,
       serviceGatewayConfigs,
-      { criticalAction, warningAction },
+      alarmActions,
     );
 
     const permissionsBoundary = createPermissionsBoundary(
