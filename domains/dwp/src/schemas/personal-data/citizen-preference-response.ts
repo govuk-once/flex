@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CitizenPreferenceDetailsSchema = z
+export const CitizenPreferenceResponseSchema = z
   .object({
     mobileNumbers: z.array(z.string()),
     landlinesNumber: z.array(z.string()),
@@ -13,5 +13,5 @@ export const CitizenPreferenceDetailsSchema = z
   .describe("GovUK App DWP - A customer's references.");
 
 export type CitizenPreferenceResponse = z.infer<
-  typeof CitizenPreferenceDetailsSchema
+  typeof CitizenPreferenceResponseSchema
 >;

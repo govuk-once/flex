@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const ResidencyDetailsSchema = z
+export const ResidencyResponseSchema = z
   .object({
     address_line1: z.string(),
     address_line2: z.string(),
@@ -9,4 +9,4 @@ export const ResidencyDetailsSchema = z
   })
   .describe("GovUK App DWP - A customer's address.");
 
-export type ResidencyResponse = z.infer<typeof ResidencyDetailsSchema>;
+export type ResidencyResponse = z.infer<typeof ResidencyResponseSchema>;

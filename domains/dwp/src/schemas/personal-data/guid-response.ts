@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-export const GuidDetailsSchema = z
+export const GuidResponseSchema = z
   .object({
     type: z.string(),
     identifier: z.string(),
   })
   .describe("GovUK App DWP - A customers' guid value");
 
-export type GuidResponse = z.infer<typeof GuidDetailsSchema>;
+export type GuidResponse = z.infer<typeof GuidResponseSchema>;

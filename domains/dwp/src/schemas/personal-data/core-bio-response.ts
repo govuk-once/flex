@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CustomerCoreBioSchema = z
+export const CoreBioResponseSchema = z
   .object({
     firstName: z.string(),
     middleName: z.string(),
@@ -9,4 +9,4 @@ export const CustomerCoreBioSchema = z
   })
   .describe("GovUK App DWP - A customers' core personal details");
 
-export type CoreBioResponse = z.infer<typeof CustomerCoreBioSchema>;
+export type CoreBioResponse = z.infer<typeof CoreBioResponseSchema>;

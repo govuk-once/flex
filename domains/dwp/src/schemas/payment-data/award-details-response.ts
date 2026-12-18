@@ -122,7 +122,7 @@ export const SasAwards = z
     "GovUK App DWP - SasAwardDetails component of AwardDetailsResponse",
   );
 
-export const AwardDetailsSchema = z.object({
+export const AwardDetailsResponseSchema = z.object({
   ame_last_issued: z.object({
     status: z
       .string()
@@ -167,4 +167,4 @@ export const AwardDetailsSchema = z.object({
   }),
 });
 
-export type AwardDetailsResponse = z.infer<typeof AwardDetailsSchema>;
+export type AwardDetailsResponse = z.infer<typeof AwardDetailsResponseSchema>;
