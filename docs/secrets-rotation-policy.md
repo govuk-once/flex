@@ -53,6 +53,7 @@ Credentials used exclusively for automated testing. Not present in production tr
 | E2E Private JWK | `/development/flex-secret/auth/e2e/private_jwk` | Private key for stub token signing | Development only |
 | Smoke Test User | `/${env}/flex-secret/smoke-test/user` | Smoke test user credentials | All environments |
 | E2E Test User | `/${stage}/flex-secret/e2e/test_user` | E2E test user credentials | Staging, Production |
+| Local Test User | `/${stage}/flex-secret/local/test_user` | Staging account linked to DVLA, used with the [playground token flow](src/content/docs/getting-started/playground-token.md). Credentials are shared by hand | Staging (created empty in other stages) |
 
 **Rotation status:** No automated rotation. See [Category C](#category-c--test-and-e2e-secrets-proposed-manual-rotation).
 
