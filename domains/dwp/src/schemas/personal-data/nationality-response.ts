@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const NationalityResponseSchema = z
   .object({
-    data: z.string(),
+    nationality: z.string(),
   })
   .describe("GovUK App DWP - A container for the Nationality");
 

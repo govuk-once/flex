@@ -3,7 +3,7 @@ import { domain } from "@flex/sdk";
 import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
-  BankValidationSchema,
+  BankValidationRequestSchema,
   BenefitTypeResponseSchema,
   BenefitTypeSchema,
   CAPIClaimsResponseSchema,
@@ -14,7 +14,7 @@ import {
   NationalityResponseSchema,
   NinoResponseSchema,
   PaymentsQueryResponseSchema,
-  RelationshipResponseSchema,
+  RelationshipsResponseSchema,
   ResidencyResponseSchema,
 } from "./src/schemas";
 
@@ -59,6 +59,16 @@ export const { config, route, routeContext } = domain({
           },
         },
       },
+      "/payment-data-aggregator/payments-query/:scenario": {
+        GET: {
+          public: {
+            name: "payments-query-scenario",
+            integrations: [],
+            resources: [],
+            response: PaymentsQueryResponseSchema,
+          },
+        },
+      },
       "/payment-data-aggregator/capi-claims": {
         GET: {
           public: {
@@ -75,7 +85,7 @@ export const { config, route, routeContext } = domain({
             name: "bank-validation",
             integrations: [],
             resources: [],
-            body: BankValidationSchema,
+            body: BankValidationRequestSchema,
           },
         },
       },
@@ -135,7 +145,7 @@ export const { config, route, routeContext } = domain({
             name: "relationship",
             integrations: [],
             resources: [],
-            response: RelationshipResponseSchema,
+            response: RelationshipsResponseSchema,
           },
         },
       },

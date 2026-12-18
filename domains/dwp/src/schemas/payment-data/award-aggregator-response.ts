@@ -20,29 +20,23 @@ export const ClaimItem = z
   })
   .describe("GovUK App DWP - claim item details");
 
-export const ClaimsDataSchema = z
-  .object({
-    claimType: z
-      .string()
-      .min(1)
-      .regex(/^[a-zA-Z ]*$/)
-      .describe("Claim type"),
-
-    claims: z
-      .array(ClaimItem)
-      .optional()
-      .describe(
-        "Container for a claims type and its collection of associated claims",
-      ),
-  })
-  .describe("GovUK App DWP - collection of claims for a claim type");
-
 export const AwardAggregatorResponseSchema = z
-  .object({
-    data: z
-      .array(ClaimsDataSchema)
-      .describe("Collection of claims types and their associated claims"),
-  })
+  .array(
+    z.object({
+      claimType: z
+        .string()
+        .min(1)
+        .regex(/^[a-zA-Z ]*$/)
+        .describe("Claim type"),
+
+      claims: z
+        .array(ClaimItem)
+        .optional()
+        .describe(
+          "Container for a claims type and its collection of associated claims",
+        ),
+    }),
+  )
   .describe("GovUK App DWP - A get request to fetch Citizen's active awards.");
 
 export type AwardAggregatorResponse = z.infer<

@@ -27,22 +27,18 @@ export const CAPIAward = z
   })
   .describe("GovUK App DWP - Details of the claim award");
 
-export const CAPIClaimDetails = z
-  .object({
-    claim_start_date: z.string(),
-    claim_end_date: z.string(),
-    entitlementStartDate: z.string(),
-    periodicity: z.string(),
-    benefitType: z.string(),
-    claim_status: z.string(),
-    awards: z.array(CAPIAward),
-  })
-  .describe("GovUK App DWP - details of a CAPI Claim");
-
 export const CAPIClaimsResponseSchema = z
-  .object({
-    data: z.array(CAPIClaimDetails),
-  })
+  .array(
+    z.object({
+      claim_start_date: z.string(),
+      claim_end_date: z.string(),
+      entitlementStartDate: z.string(),
+      periodicity: z.string(),
+      benefitType: z.string(),
+      claim_status: z.string(),
+      awards: z.array(CAPIAward),
+    }),
+  )
   .describe(
     "GovUK App DWP - A get request to fetch the CAPI claims details for benefit lines.",
   );

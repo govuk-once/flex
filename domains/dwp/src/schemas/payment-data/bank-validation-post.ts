@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const BankValidationSchema = z
+export const BankValidationRequestSchema = z
   .object({
     sortCode: z.string().describe("Bank sort code"),
 
@@ -10,4 +10,4 @@ export const BankValidationSchema = z
   })
   .describe("GovUK App DWP - parameters to validate a customer's bank account");
 
-export type BankValidation = z.infer<typeof BankValidationSchema>;
+export type BankValidationRequest = z.infer<typeof BankValidationRequestSchema>;

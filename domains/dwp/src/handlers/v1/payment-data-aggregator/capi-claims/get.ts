@@ -7,7 +7,7 @@ const endpoint = "GET /v1/payment-data-aggregator/capi-claims";
 
 // eslint-disable-next-line @typescript-eslint/require-await
 export const handler = route(endpoint, async ({ auth, logger }) => {
-  logger.info("capi-claims GET called for user ", auth.userId);
+  logger.info(`capi-claims GET called for user ${auth.userId}`);
   const responseData = getTestData();
   return { status: status.OK, data: responseData };
 });
