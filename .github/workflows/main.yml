@@ -28,6 +28,9 @@ jobs:
     name: Create Release
     needs: qualityChecks
     uses: govuk-once/platform-shared-ci-cd/.github/workflows/semantic-release.yml@v1.1.6
+    with:
+      # semantic-release 26 requires Node >= 26.13
+      node-version: "26"
     permissions:
       id-token: write
       contents: write
