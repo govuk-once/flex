@@ -17,6 +17,7 @@ import { SecretRotationAlarms } from "../../constructs/alarms/secret-rotation";
 import type { AlarmActionProps } from "../../constructs/alarms/types";
 import { FlexPrivateEgressFunction } from "../../constructs/lambda/flex-private-egress-function";
 import { ENV_KEYS } from "../../ssm-keys";
+import { apiGatewayExecutionLogGroupsArn } from "../../utils/createPermissionsBoundary";
 import { getPlatformEntry } from "../../utils/getEntry";
 
 const { env } = getEnvConfig();
@@ -85,12 +86,16 @@ export function createDvlaSecretRotation(
     new PolicyStatement({
       sid: "AllowLambdaBasicExecution",
       effect: Effect.ALLOW,
-      actions: [
-        "logs:CreateLogGroup",
-        "logs:CreateLogStream",
-        "logs:PutLogEvents",
-      ],
+      actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
       resources: ["*"],
+    }),
+    // This boundary covers the whole core stack, including the account's API Gateway
+    // CloudWatch role, which creates the execution log groups.
+    new PolicyStatement({
+      sid: "AllowApiGatewayExecutionLogGroups",
+      effect: Effect.ALLOW,
+      actions: ["logs:CreateLogGroup"],
+      resources: [apiGatewayExecutionLogGroupsArn(scope)],
     }),
     new PolicyStatement({
       sid: "AllowXRayTracing",
