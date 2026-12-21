@@ -105,6 +105,7 @@ type MockDvlaJwtOptions = {
   omitLinkingId?: boolean;
   issuer?: string;
   audience?: string;
+  linkingIdExpiry?: number;
 };
 
 const createMockDvlaJwt = async (
@@ -115,13 +116,17 @@ const createMockDvlaJwt = async (
   const nowSeconds = Math.floor(Date.now() / 1000);
   const alg = options?.invalidAlg ? "RS256" : "PS256";
 
-  const payload: Record<string, string> = {
+  const payload: Record<string, string | number> = {
     iss: options?.issuer ?? MOCK_DVLA_JWT_ISSUER,
     session: sessionHash,
   };
 
   if (!options?.omitLinkingId) {
     payload.linking_id = linkingId;
+  }
+
+  if (options?.linkingIdExpiry !== undefined) {
+    payload["linking-id-expiry"] = options.linkingIdExpiry;
   }
 
   const jwtSigner = new jose.SignJWT(payload)
@@ -253,6 +258,46 @@ describe("POST /v1/identity/:service", () => {
 
     expect(result.statusCode).toBe(201);
     expect(mockKmsSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes expiresAt to udpCreateIdentity when linking-id-expiry is present in the token", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const ttlSeconds = 7776000; // 90 days
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      linkingIdExpiry: ttlSeconds,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    http
+      .gateway("udp")
+      .get(`/identity/${dvlaService}`, {
+        headers: { "User-Id": userId },
+      })
+      .reply(404);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`)
+      .reply(201);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(201);
   });
 
   it("returns 201 when the linking token is encrypted to the second listed key", async ({

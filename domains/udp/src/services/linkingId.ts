@@ -13,6 +13,22 @@ type PostRouteContext = ReturnType<typeof _postCtx>;
 interface DvlaJwtPayload extends jose.JWTPayload {
   linking_id?: string;
   session?: string;
+  "linking-id-expiry"?: number;
+}
+
+/**
+ * Treat the claim as a duration (TTL in seconds from now).
+ * If DVLA confirm it is an absolute epoch time, change the formula here.
+ */
+export function toExpiresAt(ttlSeconds: unknown): number | undefined {
+  if (
+    typeof ttlSeconds === "number" &&
+    Number.isFinite(ttlSeconds) &&
+    ttlSeconds > 0
+  ) {
+    return Math.floor(Date.now() / 1000 + ttlSeconds);
+  }
+  return undefined;
 }
 
 const kmsClient = new KMSClient({
@@ -203,7 +219,7 @@ export async function extractServiceId(
   linkingToken: string,
   accessToken: string,
   ctx: PostRouteContext,
-): Promise<string | null> {
+): Promise<{ serviceId: string; expiresAt?: number } | null> {
   if (service.toLowerCase() !== "dvla") throw new createHttpError.Forbidden();
 
   const decryptedSignedJwt = await decryptJweToken(linkingToken, ctx);
@@ -228,5 +244,8 @@ export async function extractServiceId(
     return null;
   }
   verifySessionHash(payload.session, accessToken, ctx);
-  return payload.linking_id;
+  return {
+    serviceId: payload.linking_id,
+    expiresAt: toExpiresAt(payload["linking-id-expiry"]),
+  };
 }

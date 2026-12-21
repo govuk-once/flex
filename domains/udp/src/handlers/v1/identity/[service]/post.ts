@@ -13,19 +13,20 @@ export const handler = route("POST /v1/identity/:service", async (ctx) => {
   const { linkingToken, accessToken } = headers;
   const service = pathParams.service.toLowerCase();
 
-  const serviceId = await extractServiceId(
+  const result = await extractServiceId(
     service,
     linkingToken,
     accessToken,
     ctx,
   );
-  if (serviceId === null) {
+  if (result === null) {
     logger.error(`Failed to get linking id`, {
       service,
-      serviceId,
     });
     throw new createHttpError.Unauthorized();
   }
+
+  const { serviceId, expiresAt } = result;
 
   const identity = await getServiceIdentityLink(auth.userId, service);
 
@@ -38,7 +39,7 @@ export const handler = route("POST /v1/identity/:service", async (ctx) => {
     await deleteServiceIdentity(identity.serviceName, identity.serviceId);
   }
 
-  await postServiceIdentity(serviceId, service);
+  await postServiceIdentity(serviceId, service, expiresAt);
 
   return { status: status.CREATED };
 });

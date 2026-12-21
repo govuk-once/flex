@@ -326,7 +326,7 @@ describe("UDP Service Gateway", () => {
       stubConsumerConfig(http);
     });
 
-    it("links the service identity for the requesting user", async ({
+    it("links the service identity using the 60-day fallback when expiresAt is not provided", async ({
       http,
       platform,
     }) => {
@@ -342,6 +342,31 @@ describe("UDP Service Gateway", () => {
         platform.gatewayEvent.post(
           `/v1/identity/${mockService}/${mockIdentity}`,
           { body: { appId: mockUserId } },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(platform.gatewayResult(201));
+    });
+
+    it("links the service identity using the expiresAt from the body when provided", async ({
+      http,
+      platform,
+    }) => {
+      const customExpiresAt = Math.floor(mockNow.getTime() / 1000) + 86400;
+
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post(`/v1/identity/${mockService}/${mockIdentity}`, {
+          headers: mockHeaders.apiKey,
+          body: { appId: mockUserId, expiresAt: customExpiresAt },
+        })
+        .reply(201);
+
+      const result = await handler(
+        platform.gatewayEvent.post(
+          `/v1/identity/${mockService}/${mockIdentity}`,
+          { body: { appId: mockUserId, expiresAt: customExpiresAt } },
         ),
         platform.context(),
       );

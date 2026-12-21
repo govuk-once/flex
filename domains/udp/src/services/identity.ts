@@ -19,14 +19,18 @@ const postCtx = routeContext<PostRoute>;
 const deleteCtx = routeContext<DeleteIdentityRoutes>;
 const getCtx = routeContext<GetIdentityRoutes>;
 
-export async function postServiceIdentity(serviceId: string, service: string) {
+export async function postServiceIdentity(
+  serviceId: string,
+  service: string,
+  expiresAt?: number,
+) {
   const { auth, integrations, logger } = postCtx();
   const { userId } = auth;
 
   const result =
     await integrations.udpCreateIdentity<CreateServiceIdentityLinkRequest>({
       path: `/${service}/${serviceId}`,
-      body: { appId: userId },
+      body: { appId: userId, ...(expiresAt !== undefined && { expiresAt }) },
     });
 
   if (!result.ok) {
