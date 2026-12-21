@@ -10,11 +10,19 @@ import {
   userId,
 } from "@tests/fixtures";
 import * as jose from "jose";
-import { beforeAll, beforeEach, describe, expect, vi } from "vitest";
+import {
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { handler } from "./post";
 
 const MOCK_DVLA_JWT_ISSUER = "https://govuk-app-external-ui.dvla.gov.uk";
+const MOCK_DVLA_CORRELATION_ID = "b7a1c9e0-1d2f-4a55-8c3e-0f9d7e6a5b44";
 const FIRST_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/first-key";
 const SECOND_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/second-key";
 
@@ -99,10 +107,30 @@ const createMockSession = async (sub: string) => {
   };
 };
 
+/** Captures what the logger writes, which goes to stdout or stderr depending on level */
+const captureProcessOutput = () => {
+  const spies = [
+    vi.spyOn(process.stdout, "write"),
+    vi.spyOn(process.stderr, "write"),
+  ];
+  onTestFinished(() => {
+    spies.forEach((spy) => {
+      spy.mockRestore();
+    });
+  });
+
+  return () =>
+    spies
+      .flatMap((spy) => spy.mock.calls.map(([chunk]) => String(chunk)))
+      .join("");
+};
+
 type MockDvlaJwtOptions = {
   isExpired?: boolean;
   invalidAlg?: boolean;
   omitLinkingId?: boolean;
+  omitSession?: boolean;
+  expiredBySeconds?: number;
   issuer?: string;
   audience?: string;
   linkingIdExpiry?: string;
@@ -115,11 +143,22 @@ const createMockDvlaJwt = async (
 ) => {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const alg = options?.invalidAlg ? "RS256" : "PS256";
+  const expiredBySeconds = options?.isExpired
+    ? 3600
+    : options?.expiredBySeconds;
+  const expiresAt =
+    expiredBySeconds === undefined
+      ? nowSeconds + 3600
+      : nowSeconds - expiredBySeconds;
 
   const payload: Record<string, string | number> = {
     iss: options?.issuer ?? MOCK_DVLA_JWT_ISSUER,
-    session: sessionHash,
+    correlation_id: MOCK_DVLA_CORRELATION_ID,
   };
+
+  if (!options?.omitSession) {
+    payload.session = sessionHash;
+  }
 
   if (!options?.omitLinkingId) {
     payload.linking_id = linkingId;
@@ -135,10 +174,8 @@ const createMockDvlaJwt = async (
       typ: "JWT",
       kid: "alias/nonprod-govuk-app-jwt-signing-key",
     })
-    .setIssuedAt(options?.isExpired ? nowSeconds - 7200 : nowSeconds)
-    .setExpirationTime(
-      options?.isExpired ? nowSeconds - 3600 : nowSeconds + 3600,
-    );
+    .setIssuedAt(expiresAt - 3600)
+    .setExpirationTime(expiresAt);
 
   if (options?.invalidAlg) {
     const { privateKey: badPriv } = await jose.generateKeyPair("RS256");
@@ -642,6 +679,171 @@ describe("POST /v1/identity/:service", () => {
     );
 
     expect(result.statusCode).toBe(401);
+  });
+
+  it("returns 201 when the DVLA linking token expired within the clock tolerance", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      expiredBySeconds: 10,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+    http
+      .gateway("udp")
+      .get(`/identity/${dvlaService}`, {
+        headers: { "User-Id": userId },
+      })
+      .reply(404);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`)
+      .reply(201);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(201);
+  });
+
+  it("returns 401 when the DVLA linking token expired beyond the clock tolerance", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      expiredBySeconds: 60,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("does not log the decrypted token payload when verification fails", async ({
+    http,
+    sdk,
+  }) => {
+    const captureLogs = captureProcessOutput();
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      issuer: "https://unknown-issuer.dvla.gov.uk",
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+    const logs = captureLogs();
+    expect(logs).toContain("Failed to verify internal JWT signature");
+    expect(logs).not.toContain(serviceId);
+    expect(logs).not.toContain(sessionHash);
+  });
+
+  it("returns 401 when the DVLA linking token has no session claim", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const tokenWithoutSession = await createMockDvlaJwe(
+      serviceId,
+      sessionHash,
+      {
+        omitSession: true,
+      },
+    );
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": tokenWithoutSession,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("logs the DVLA correlation ID but not the session hashes when the session hash doesn't match", async ({
+    http,
+    sdk,
+  }) => {
+    const captureLogs = captureProcessOutput();
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const tokenWithMismatchedHash = await createMockDvlaJwe(
+      serviceId,
+      "mismatched-hash",
+    );
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": tokenWithMismatchedHash,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+    const logs = captureLogs();
+    expect(logs).toContain(MOCK_DVLA_CORRELATION_ID);
+    expect(logs).not.toContain("mismatched-hash");
+    expect(logs).not.toContain(sessionHash);
   });
 
   it("returns 204 when the service identity is already linked with the same ID", async ({

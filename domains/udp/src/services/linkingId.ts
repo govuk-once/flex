@@ -14,6 +14,27 @@ interface DvlaJwtPayload extends jose.JWTPayload {
   linking_id?: string;
   session?: string;
   linking_id_expiry?: string;
+  correlation_id?: string | null;
+}
+
+/** DVLA linking tokens only live for 60 seconds, so allow for small clock differences */
+const CLOCK_TOLERANCE_SECONDS = 30;
+
+/** jose errors carry the decrypted payload, which must not be logged */
+function toLoggableJoseError(error: unknown) {
+  if (error instanceof jose.errors.JWTClaimValidationFailed) {
+    const { name, code, message, claim, reason } = error;
+    return { name, code, message, claim, reason };
+  }
+  if (error instanceof jose.errors.JOSEError) {
+    const { name, code, message } = error;
+    return { name, code, message };
+  }
+  if (error instanceof Error) {
+    const { name, message } = error;
+    return { name, message };
+  }
+  return { message: "Unknown error" };
 }
 
 /** Converts DVLA's ISO 8601 `linking_id_expiry` to epoch seconds, ignoring invalid or past values */
@@ -167,13 +188,15 @@ async function verifyJwtAndExtractPayload(
 
     const { payload } = await jose.jwtVerify<DvlaJwtPayload>(signedJwt, JWKS, {
       currentDate: new Date(),
-      clockTolerance: 0,
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
       issuer: ctx.resources.dvlaJwtIssuer,
     });
 
     return payload;
   } catch (error) {
-    ctx.logger.error("Failed to verify internal JWT signature", { error });
+    ctx.logger.error("Failed to verify internal JWT signature", {
+      error: toLoggableJoseError(error),
+    });
     return null;
   }
 }
@@ -181,6 +204,7 @@ async function verifyJwtAndExtractPayload(
 function verifySessionHash(
   sessionHash: string,
   accessToken: string,
+  dvlaCorrelationId: string | null | undefined,
   ctx: PostRouteContext,
 ): void {
   //eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -203,10 +227,7 @@ function verifySessionHash(
     .digest("hex");
 
   if (sessionHash !== calculatedHash) {
-    ctx.logger.error("Session hash did not match", {
-      sessionHash,
-      calculatedHash,
-    });
+    ctx.logger.error("Session hash did not match", { dvlaCorrelationId });
     throw new createHttpError.Unauthorized();
   }
 }
@@ -237,10 +258,23 @@ export async function extractServiceId(
     ctx,
   );
 
-  if (!payload?.linking_id || !payload.session) {
+  if (!payload) return null;
+
+  const dvlaCorrelationId = payload.correlation_id;
+
+  // session is required: it binds the DVLA token to the signed-in user
+  if (!payload.linking_id || !payload.session) {
+    ctx.logger.error("DVLA linking token is missing required claims", {
+      dvlaCorrelationId,
+      missingLinkingId: !payload.linking_id,
+      missingSession: !payload.session,
+    });
     return null;
   }
-  verifySessionHash(payload.session, accessToken, ctx);
+
+  verifySessionHash(payload.session, accessToken, dvlaCorrelationId, ctx);
+  ctx.logger.info("DVLA linking token verified", { dvlaCorrelationId });
+
   return {
     serviceId: payload.linking_id,
     expiresAt: toExpiresAt(payload.linking_id_expiry),
