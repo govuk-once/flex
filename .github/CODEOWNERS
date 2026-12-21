@@ -21,15 +21,20 @@
 # ------------------------------------------------------------------
 
 # Domain config, handlers, unit tests and per-domain E2E tests
-# TODO: Assign to respective domain teams as they onboard
-# Example:
-# /domains/udp/ @govuk-once/govuk-once-udp-developers
+# Assign to respective domain teams
+#
+# The flex-platform team is on each domain line as an alternative reviewer
+# (any one owner can approve), so changes touching many domains at once
+# (e.g. Dependabot bumping a shared package) don't need sign-off from every
+# domain team. Each line must list all owners: only the last matching
+# pattern applies.
 
 /domains/ @govuk-once/govuk-once-flex-developers
-/domains/personalisation @govuk-once/govuk-app-backend-developers
-/domains/udp @govuk-once/govuk-once-udp-developers
-/domains/uns @govuk-once/govuk-once-flex-developers @govuk-once/govuk-once-notifications-developers
-/domains/dwp @govuk-once/govuk-app-backend-developers
+/domains/personalisation @govuk-once/govuk-app-backend-developers @govuk-once/govuk-once-flex-platform-developers
+/domains/udp @govuk-once/govuk-once-udp-developers @govuk-once/govuk-once-flex-platform-developers
+/domains/uns @govuk-once/govuk-once-notifications-developers @govuk-once/govuk-once-flex-platform-developers
+/domains/dwp @govuk-once/govuk-app-backend-developers @govuk-once/govuk-once-flex-platform-developers
+/domains/dvla @govuk-once/govuk-once-squad-1-developers @govuk-once/govuk-once-flex-platform-developers
 
 # ------------------------------------------------------------------
 # PLATFORM: FLEX team work
