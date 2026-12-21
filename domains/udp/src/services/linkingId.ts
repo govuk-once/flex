@@ -13,22 +13,19 @@ type PostRouteContext = ReturnType<typeof _postCtx>;
 interface DvlaJwtPayload extends jose.JWTPayload {
   linking_id?: string;
   session?: string;
-  "linking-id-expiry"?: number;
+  linking_id_expiry?: string;
 }
 
-/**
- * Treat the claim as a duration (TTL in seconds from now).
- * If DVLA confirm it is an absolute epoch time, change the formula here.
- */
-export function toExpiresAt(ttlSeconds: unknown): number | undefined {
-  if (
-    typeof ttlSeconds === "number" &&
-    Number.isFinite(ttlSeconds) &&
-    ttlSeconds > 0
-  ) {
-    return Math.floor(Date.now() / 1000 + ttlSeconds);
+/** Converts DVLA's ISO 8601 `linking_id_expiry` to epoch seconds, ignoring invalid or past values */
+export function toExpiresAt(linkingIdExpiry: unknown): number | undefined {
+  if (typeof linkingIdExpiry !== "string") return undefined;
+
+  const expiresAtMs = Date.parse(linkingIdExpiry);
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+    return undefined;
   }
-  return undefined;
+
+  return Math.floor(expiresAtMs / 1000);
 }
 
 const kmsClient = new KMSClient({
@@ -246,6 +243,6 @@ export async function extractServiceId(
   verifySessionHash(payload.session, accessToken, ctx);
   return {
     serviceId: payload.linking_id,
-    expiresAt: toExpiresAt(payload["linking-id-expiry"]),
+    expiresAt: toExpiresAt(payload.linking_id_expiry),
   };
 }

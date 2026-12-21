@@ -105,7 +105,7 @@ type MockDvlaJwtOptions = {
   omitLinkingId?: boolean;
   issuer?: string;
   audience?: string;
-  linkingIdExpiry?: number;
+  linkingIdExpiry?: string;
 };
 
 const createMockDvlaJwt = async (
@@ -126,7 +126,7 @@ const createMockDvlaJwt = async (
   }
 
   if (options?.linkingIdExpiry !== undefined) {
-    payload["linking-id-expiry"] = options.linkingIdExpiry;
+    payload.linking_id_expiry = options.linkingIdExpiry;
   }
 
   const jwtSigner = new jose.SignJWT(payload)
@@ -260,15 +260,15 @@ describe("POST /v1/identity/:service", () => {
     expect(mockKmsSend).toHaveBeenCalledTimes(1);
   });
 
-  it("passes expiresAt to udpCreateIdentity when linking-id-expiry is present in the token", async ({
+  it("passes expiresAt to udpCreateIdentity when linking_id_expiry is present in the token", async ({
     http,
     sdk,
   }) => {
     const sub = uuid;
     const { accessToken, sessionHash } = await createMockSession(sub);
-    const ttlSeconds = 7776000; // 90 days
+    const linkingIdExpiry = new Date(Date.now() + 86_400_000).toISOString();
     const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
-      linkingIdExpiry: ttlSeconds,
+      linkingIdExpiry,
     });
 
     http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
@@ -281,7 +281,12 @@ describe("POST /v1/identity/:service", () => {
       .reply(404);
     http
       .gateway("udp")
-      .post(`/identity/${dvlaService}/${serviceId}`)
+      .post(`/identity/${dvlaService}/${serviceId}`, {
+        body: {
+          appId: userId,
+          expiresAt: Math.floor(Date.parse(linkingIdExpiry) / 1000),
+        },
+      })
       .reply(201);
 
     const result = await handler(
