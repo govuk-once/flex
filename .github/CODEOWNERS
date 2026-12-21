@@ -22,6 +22,12 @@
 
 # Domain config, handlers, unit tests and per-domain E2E tests
 # Assign to respective domain teams
+#
+# The flex-platform team is on each domain line as an alternative reviewer
+# (any one owner can approve), so changes touching many domains at once
+# (e.g. Dependabot bumping a shared package) don't need sign-off from every
+# domain team. Each line must list all owners: only the last matching
+# pattern applies.
 
 /domains/ @govuk-once/govuk-once-flex-developers
 /domains/personalisation @govuk-once/govuk-app-backend-developers @govuk-once/govuk-once-flex-platform-developers
