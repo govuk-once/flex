@@ -33,7 +33,7 @@ pnpm jwt --show-token
 # Generate a JWT against staging stack
 STAGE=staging pnpm jwt --show-token
 
-# Generate a playground JWT
+# Generate a playground JWT (setup: docs/src/content/docs/getting-started/playground-token.md)
 pnpm jwt:playground --show-token
 
 # Generate OpenAPI specs for every domain

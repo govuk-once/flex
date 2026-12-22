@@ -104,10 +104,10 @@ aws cloudformation describe-stacks \
 
 If you deploy with a different `STAGE`, set it yourself instead of working it out from `$USER`.
 
-Generate a token. The script prints some progress text and then the token, so copy just the token:
+Generate a token. The script only prints the token when you pass `--show-token`. It prints some progress text and then the token, so copy just the token:
 
 ```bash
-pnpm jwt
+pnpm jwt --show-token
 export TOKEN=<token>
 ```
 

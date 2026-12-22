@@ -39,10 +39,10 @@ pnpm also has a built-in `deploy` command that does something unrelated, so alwa
 
 ## Getting a token
 
-A public route needs a bearer token in the `Authorization` header.
+A public route needs a bearer token in the `Authorization` header. These commands only print the token when you pass `--show-token`, and only in an interactive terminal outside CI.
 
 - `pnpm jwt` prints a token for a deployed stage and needs AWS credentials. See [Your first domain](/flex/getting-started/your-first-domain/#8-make-requests-by-hand).
-- `pnpm jwt:playground` prints a token for your own One Login test account and doesn't use AWS. Copy [`.env.playground.example`](https://github.com/govuk-once/flex/blob/main/.env.playground.example) to `.env`, fill it in and run the command. Git ignores `.env`, so never commit it. The script lists any missing values.
+- `pnpm jwt:playground` prints a token for your own One Login test account and doesn't use AWS. See [Get a token with your own test account](/flex/getting-started/playground-token/).
 
 ## Libraries have no build step
 
