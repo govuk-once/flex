@@ -1,33 +1,14 @@
-import { NonEmptyString, Slug, Url } from "@flex/utils";
-import { z } from "zod";
+import { LocalAuthoritySchema } from "@flex/utils";
+import type { z } from "zod";
 
-export const TierSchema = z.enum([
-  "county",
-  "district",
-  "unitary",
-  "metropolitan",
-  "london_borough",
-]);
-export type Tier = z.output<typeof TierSchema>;
-
-export const ParentAuthoritySchema = z.object({
-  name: NonEmptyString,
-  homepageUrl: Url,
-  tier: TierSchema,
-  slug: Slug,
-});
-export type ParentAuthority = z.output<typeof ParentAuthoritySchema>;
-
-export const LocalAuthoritySchema = z.object({
-  localAuthority: z.object({
-    name: NonEmptyString,
-    homepageUrl: Url,
-    tier: TierSchema,
-    slug: Slug,
-    parent: ParentAuthoritySchema.optional(),
-  }),
-});
-export type LocalAuthority = z.output<typeof LocalAuthoritySchema>;
+export {
+  type LocalAuthority,
+  LocalAuthoritySchema,
+  type ParentAuthority,
+  ParentAuthoritySchema,
+  type Tier,
+  TierSchema,
+} from "@flex/utils";
 
 export const LocalAuthorityResponseSchema = LocalAuthoritySchema;
 

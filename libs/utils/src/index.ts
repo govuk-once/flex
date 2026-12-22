@@ -56,5 +56,6 @@ export { resolveQueryParams } from "./request/query-params";
 export { jsonResponse } from "./response/json";
 export * from "./schemas/common";
 export * from "./schemas/domain/hello-world";
+export * from "./schemas/domain/local-authority";
 export * from "./schemas/domain/topics";
 export type * from "./types";

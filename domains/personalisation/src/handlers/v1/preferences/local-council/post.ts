@@ -1,21 +1,21 @@
 import { route } from "@domain";
-import createHttpError from "http-errors";
+import { throwUdpWriteError } from "@services/udp";
 
 export const handler = route(
   "POST /v1/preferences/local-council",
-  async ({ auth, body, integrations, logger }) => {
+  async ({ auth, body, integrations }) => {
     const result = await integrations.udpSaveLocalAuthority({
       headers: { "requesting-service-user-id": auth.userId },
       body,
     });
 
     if (!result.ok) {
-      logger.error("Failed to save local authority", {
-        status: result.error.status,
-        body: result.error.body,
+      throwUdpWriteError(result.error, {
+        userId: auth.userId,
+        conflictMessage:
+          "Update rejected because a newer version already exists",
+        failureMessage: "Failed to save local authority",
       });
-
-      throw new createHttpError.BadGateway();
     }
 
     return { status: 204 };
