@@ -1077,6 +1077,78 @@ describe("UDP Service Gateway", () => {
 
       expect(result).toStrictEqual(platform.gatewayResult(200));
     });
+
+    it("forwards the optional parent authority", async ({ http, platform }) => {
+      const bodyWithParent = {
+        localAuthority: {
+          name: "Derbyshire Dales District Council",
+          homepageUrl: "https://www.derbyshiredales.gov.uk/",
+          tier: "district",
+          slug: "derbyshire-dales",
+          parent: {
+            name: "Derbyshire County Council",
+            homepageUrl: "https://www.derbyshire.gov.uk/",
+            tier: "county",
+            slug: "derbyshire",
+          },
+        },
+      };
+
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/preferences/local-council", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: bodyWithParent },
+        })
+        .reply(200);
+
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          {
+            headers: {
+              "requesting-service-user-id": mockRequestingServiceUserId,
+            },
+            body: bodyWithParent,
+          },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(platform.gatewayResult(200));
+    });
+
+    it("returns 502 when the upstream service returns 5xx", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/preferences/local-council", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: body },
+        })
+        .reply(500);
+
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          {
+            headers: {
+              "requesting-service-user-id": mockRequestingServiceUserId,
+            },
+            body,
+          },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(502, {
+          body: { message: "UDP upstream service unavailable" },
+        }),
+      );
+    });
   });
 
   describe("POST /v1/personalisation/preferences/local-council validation", () => {
@@ -1086,6 +1158,51 @@ describe("UDP Service Gateway", () => {
       tier: "unitary",
       slug: "bristol",
     };
+
+    it("returns 400 when the requesting-service-user-id header is missing", async ({
+      platform,
+    }) => {
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          { body: { localAuthority } },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(
+        platform.gatewayResult(400, {
+          body: {
+            message: "Missing headers: requesting-service-user-id",
+            headers: ["requesting-service-user-id"],
+          },
+        }),
+      );
+    });
+
+    it("returns 400 when the parent authority is invalid", async ({
+      platform,
+    }) => {
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          {
+            headers: {
+              "requesting-service-user-id": mockRequestingServiceUserId,
+            },
+            body: {
+              localAuthority: {
+                ...localAuthority,
+                parent: { ...localAuthority, homepageUrl: "not-a-url" },
+              },
+            },
+          },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 400 });
+    });
 
     it("returns 400 when the body is invalid", async ({ platform }) => {
       const result = await handler(
