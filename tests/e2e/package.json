@@ -12,8 +12,8 @@
   "devDependencies": {
     "@flex/config": "workspace:*",
     "@flex/testing": "workspace:*",
-    "@types/node": "26.6.11",
-    "eslint": "10.16.0",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

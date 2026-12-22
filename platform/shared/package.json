@@ -14,12 +14,12 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/parameters": "2.37.0",
-    "@aws-sdk/client-secrets-manager": "3.1184.0",
+    "@aws-sdk/client-secrets-manager": "3.1190.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@flex/config": "workspace:*",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
