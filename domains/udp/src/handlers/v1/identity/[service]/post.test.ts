@@ -133,7 +133,7 @@ type MockDvlaJwtOptions = {
   expiredBySeconds?: number;
   issuer?: string;
   audience?: string;
-  linkingIdExpiry?: string;
+  linkingIdExpiry?: string | null;
 };
 
 const createMockDvlaJwt = async (
@@ -151,7 +151,7 @@ const createMockDvlaJwt = async (
       ? nowSeconds + 3600
       : nowSeconds - expiredBySeconds;
 
-  const payload: Record<string, string | number> = {
+  const payload: Record<string, string | number | null> = {
     iss: options?.issuer ?? MOCK_DVLA_JWT_ISSUER,
     correlation_id: MOCK_DVLA_CORRELATION_ID,
   };
@@ -341,6 +341,189 @@ describe("POST /v1/identity/:service", () => {
 
     expect(result.statusCode).toBe(201);
   });
+
+  it("returns 401 and logs an error with reason when linking_id_expiry is in the past", async ({
+    http,
+    sdk,
+  }) => {
+    const captureLogs = captureProcessOutput();
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    // An expiry 1 second in the past
+    const pastExpiry = new Date(Date.now() - 1000).toISOString();
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      linkingIdExpiry: pastExpiry,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+    // udpCreateIdentity must not have been called (no HTTP POST mock was set up)
+    const logs = captureLogs();
+    expect(logs).toContain("DVLA linking_id_expiry is unusable");
+    expect(logs).toContain(MOCK_DVLA_CORRELATION_ID);
+    expect(logs).toContain('"reason":"expired"');
+    // The raw claim value must not appear in any log
+    expect(logs).not.toContain(pastExpiry);
+  });
+
+  it("returns 401 and logs an error with reason when linking_id_expiry is malformed", async ({
+    http,
+    sdk,
+  }) => {
+    const captureLogs = captureProcessOutput();
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const malformedExpiry = "not-a-date";
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      linkingIdExpiry: malformedExpiry,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+    const logs = captureLogs();
+    expect(logs).toContain("DVLA linking_id_expiry is unusable");
+    expect(logs).toContain(MOCK_DVLA_CORRELATION_ID);
+    expect(logs).toContain('"reason":"malformed"');
+    // The raw claim value must not appear in any log
+    expect(logs).not.toContain(malformedExpiry);
+  });
+
+  it("returns 201 with expiresAt capped at one year and logs a warning when linking_id_expiry is more than a year away", async ({
+    http,
+    sdk,
+  }) => {
+    const captureLogs = captureProcessOutput();
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    // Two years from now — well beyond the cap
+    const twoYearsExpiry = new Date(
+      Date.now() + 2 * 365 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      linkingIdExpiry: twoYearsExpiry,
+    });
+
+    // The capped expiresAt is computed the same way as parseLinkingIdExpiry: now + ONE_YEAR_S
+    const ONE_YEAR_S = 365 * 24 * 60 * 60;
+    const cappedExpiresAt = Math.floor(Date.now() / 1000) + ONE_YEAR_S;
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    http
+      .gateway("udp")
+      .get(`/identity/${dvlaService}`, {
+        headers: { "User-Id": userId },
+      })
+      .reply(404);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`, {
+        body: {
+          appId: userId,
+          expiresAt: cappedExpiresAt,
+        },
+      })
+      .reply(201);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(201);
+    const logs = captureLogs();
+    expect(logs).toContain(
+      "DVLA linking_id_expiry is more than a year away, so it has been capped at a year",
+    );
+    // The raw claim value must not appear in any log
+    expect(logs).not.toContain(twoYearsExpiry);
+  });
+
+  it.for([
+    { claim: "absent", linkingIdExpiry: undefined },
+    { claim: "null", linkingIdExpiry: null },
+  ])(
+    "returns 201 with no expiresAt and logs info when linking_id_expiry is $claim",
+    async ({ linkingIdExpiry }, { http, sdk }) => {
+      const captureLogs = captureProcessOutput();
+      const sub = uuid;
+      const { accessToken, sessionHash } = await createMockSession(sub);
+      const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+        linkingIdExpiry,
+      });
+
+      http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+      http
+        .gateway("udp")
+        .get(`/identity/${dvlaService}`, {
+          headers: { "User-Id": userId },
+        })
+        .reply(404);
+      // No expiresAt in the POST body, so the gateway applies its default
+      http
+        .gateway("udp")
+        .post(`/identity/${dvlaService}/${serviceId}`, {
+          body: { appId: userId },
+        })
+        .reply(201);
+
+      const result = await handler(
+        sdk.event.post(targetDvlaEndpoint, {
+          auth: userId,
+          body: serviceIdentityLinkRequest,
+          params: { service: dvlaService },
+          headers: {
+            "x-linking-token": dvlaJweToken,
+            Authorization: accessToken,
+          },
+        }),
+        sdk.context({ secrets }),
+      );
+
+      expect(result.statusCode).toBe(201);
+      const logs = captureLogs();
+      expect(logs).toContain(
+        "DVLA linking token has no linking_id_expiry, so the default link expiry applies",
+      );
+    },
+  );
 
   it("returns 201 when the linking token is encrypted to the second listed key", async ({
     http,
@@ -846,13 +1029,16 @@ describe("POST /v1/identity/:service", () => {
     expect(logs).not.toContain(sessionHash);
   });
 
-  it("returns 204 when the service identity is already linked with the same ID", async ({
+  it("returns 204 and refreshes the expiry when the service identity is already linked with the same ID", async ({
     http,
     sdk,
   }) => {
     const sub = uuid;
     const { accessToken, sessionHash } = await createMockSession(sub);
-    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash);
+    const linkingIdExpiry = new Date(Date.now() + 86_400_000).toISOString();
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      linkingIdExpiry,
+    });
 
     http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
 
@@ -865,6 +1051,15 @@ describe("POST /v1/identity/:service", () => {
       .gateway("udp")
       .get(`/identity/${dvlaService}`, { headers: { "User-Id": userId } })
       .reply(200, dvlaLink);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`, {
+        body: {
+          appId: userId,
+          expiresAt: Math.floor(Date.parse(linkingIdExpiry) / 1000),
+        },
+      })
+      .reply(200);
 
     const result = await handler(
       sdk.event.post(targetDvlaEndpoint, {

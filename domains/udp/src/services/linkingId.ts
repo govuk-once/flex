@@ -13,7 +13,7 @@ type PostRouteContext = ReturnType<typeof _postCtx>;
 interface DvlaJwtPayload extends jose.JWTPayload {
   linking_id?: string;
   session?: string;
-  linking_id_expiry?: string;
+  linking_id_expiry?: string | null;
   correlation_id?: string | null;
 }
 
@@ -37,16 +37,59 @@ function toLoggableJoseError(error: unknown) {
   return { message: "Unknown error" };
 }
 
-/** Converts DVLA's ISO 8601 `linking_id_expiry` to epoch seconds, ignoring invalid or past values */
-export function toExpiresAt(linkingIdExpiry: unknown): number | undefined {
-  if (typeof linkingIdExpiry !== "string") return undefined;
+/** Upper bound on a link's lifetime, whatever DVLA sends. Re-linking refreshes it */
+const MAX_LINK_LIFETIME_SECONDS = 365 * 24 * 60 * 60;
 
-  const expiresAtMs = Date.parse(linkingIdExpiry);
-  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
-    return undefined;
+/** ISO 8601 date-time with an explicit timezone, e.g. 2025-03-27T10:30:00Z */
+const ISO_8601_DATE_TIME =
+  /^(?<dateTime>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|[+-](?<offsetHour>\d{2}):(?<offsetMinute>\d{2}))$/;
+
+export type LinkingIdExpiry =
+  | { status: "missing" }
+  | { status: "valid"; expiresAt: number }
+  | { status: "capped"; expiresAt: number }
+  | { status: "malformed" }
+  | { status: "expired" };
+
+/** Parses DVLA's `linking_id_expiry`, accepting only an ISO 8601 date-time with a timezone */
+export function parseLinkingIdExpiry(
+  linkingIdExpiry: unknown,
+): LinkingIdExpiry {
+  // DVLA may send null rather than omit the claim, as it does for correlation_id
+  if (linkingIdExpiry === undefined || linkingIdExpiry === null) {
+    return { status: "missing" };
+  }
+  if (typeof linkingIdExpiry !== "string") return { status: "malformed" };
+
+  const groups = ISO_8601_DATE_TIME.exec(linkingIdExpiry)?.groups;
+  const dateTime = groups?.["dateTime"];
+  if (!dateTime) return { status: "malformed" };
+
+  const { offsetHour = "00", offsetMinute = "00" } = groups;
+  if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) {
+    return { status: "malformed" };
   }
 
-  return Math.floor(expiresAtMs / 1000);
+  // Date.parse rolls impossible dates over (2026-02-30 becomes 2 March), so check the fields survive a round trip
+  const asUtc = new Date(`${dateTime}Z`);
+  if (
+    Number.isNaN(asUtc.getTime()) ||
+    asUtc.toISOString().slice(0, 19) !== dateTime
+  ) {
+    return { status: "malformed" };
+  }
+
+  const expiresAtMs = Date.parse(linkingIdExpiry);
+  if (expiresAtMs <= Date.now()) return { status: "expired" };
+
+  const expiresAt = Math.floor(expiresAtMs / 1000);
+  const maxExpiresAt =
+    Math.floor(Date.now() / 1000) + MAX_LINK_LIFETIME_SECONDS;
+
+  if (expiresAt > maxExpiresAt) {
+    return { status: "capped", expiresAt: maxExpiresAt };
+  }
+  return { status: "valid", expiresAt };
 }
 
 const kmsClient = new KMSClient({
@@ -275,8 +318,28 @@ export async function extractServiceId(
   verifySessionHash(payload.session, accessToken, dvlaCorrelationId, ctx);
   ctx.logger.info("DVLA linking token verified", { dvlaCorrelationId });
 
-  return {
-    serviceId: payload.linking_id,
-    expiresAt: toExpiresAt(payload.linking_id_expiry),
-  };
+  const expiry = parseLinkingIdExpiry(payload.linking_id_expiry);
+
+  // Never log the claim's value: DVLA's spec says not to log the token's contents
+  if (expiry.status === "malformed" || expiry.status === "expired") {
+    ctx.logger.error("DVLA linking_id_expiry is unusable", {
+      dvlaCorrelationId,
+      reason: expiry.status,
+    });
+    return null;
+  }
+  if (expiry.status === "missing") {
+    ctx.logger.info(
+      "DVLA linking token has no linking_id_expiry, so the default link expiry applies",
+      { dvlaCorrelationId },
+    );
+    return { serviceId: payload.linking_id };
+  }
+  if (expiry.status === "capped") {
+    ctx.logger.warn(
+      "DVLA linking_id_expiry is more than a year away, so it has been capped at a year",
+      { dvlaCorrelationId },
+    );
+  }
+  return { serviceId: payload.linking_id, expiresAt: expiry.expiresAt };
 }

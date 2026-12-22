@@ -32,6 +32,8 @@ export const handler = route("POST /v1/identity/:service", async (ctx) => {
 
   if (identity) {
     if (identity.serviceId === serviceId) {
+      /** Re-post to refresh the link's expiry. UDP's create overwrites an existing link */
+      await postServiceIdentity(serviceId, service, expiresAt);
       return { status: status.NO_CONTENT };
     }
 
