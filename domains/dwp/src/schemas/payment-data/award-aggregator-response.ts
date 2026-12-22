@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+export const ClaimItem = z
+  .object({
+    claimStatus: z
+      .string()
+      .min(1)
+      .regex(/^[a-zA-Z]*$/)
+      .describe("Claim status"),
+
+    startDate: z
+      .string()
+      .regex(/^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])$/)
+      .describe("Start date of the claim"),
+
+    endDate: z
+      .string()
+      .regex(/^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])$/)
+      .describe("End date of the claim"),
+  })
+  .describe("GovUK App DWP - claim item details");
+
+export const AwardAggregatorResponseSchema = z
+  .array(
+    z.object({
+      claimType: z
+        .string()
+        .min(1)
+        .regex(/^[a-zA-Z ]*$/)
+        .describe("Claim type"),
+
+      claims: z
+        .array(ClaimItem)
+        .optional()
+        .describe(
+          "Container for a claims type and its collection of associated claims",
+        ),
+    }),
+  )
+  .describe("GovUK App DWP - A get request to fetch Citizen's active awards.");
+
+export type AwardAggregatorResponse = z.infer<
+  typeof AwardAggregatorResponseSchema
+>;

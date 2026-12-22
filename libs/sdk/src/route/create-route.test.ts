@@ -16,7 +16,7 @@ import { getCorrelationId } from "../correlation";
 import type { LambdaContext, LambdaEvent } from "../types";
 import { clearTmp } from "../utils/cleanup";
 import { AuthorizationError } from "../utils/errors";
-import { buildHandlerContext } from "./build-context";
+import { buildHandlerContext, findUndeclaredInput } from "./build-context";
 import { createRouteContext, createRouteHandler } from "./create-route";
 import { mergeHeaders } from "./headers";
 import { buildDomainIntegrations } from "./integrations";
@@ -37,7 +37,10 @@ vi.mock("@flex/logging");
 vi.mock("@flex/telemetry");
 vi.mock("../utils/cleanup", () => ({ clearTmp: vi.fn() }));
 
-vi.mock("./build-context", () => ({ buildHandlerContext: vi.fn() }));
+vi.mock("./build-context", () => ({
+  buildHandlerContext: vi.fn(),
+  findUndeclaredInput: vi.fn(),
+}));
 vi.mock("./headers", () => ({ mergeHeaders: vi.fn() }));
 vi.mock("./integrations", () => ({ buildDomainIntegrations: vi.fn() }));
 vi.mock("./middleware", () => ({ configureMiddleware: vi.fn() }));
@@ -64,7 +67,11 @@ vi.mock("./store", () => ({
 const mockHandlerFn = vi.fn();
 const mockMiddyHandler = vi.fn((fn: unknown) => fn);
 
-const mockEvent = {} as LambdaEvent;
+const route = "/app/test-domain/v1/endpoint/{id}";
+const mockEvent = {
+  resource: route,
+  requestContext: { requestId: "api-request-id" },
+} as LambdaEvent;
 const mockContext = {} as LambdaContext;
 const mockStore: RouteStore = { logger };
 
@@ -125,6 +132,7 @@ describe("createRouteHandler", () => {
     vi.mocked(getRouteConfig).mockReturnValue(routeConfig);
     vi.mocked(getRouteLogLevel).mockReturnValue("INFO");
     vi.mocked(buildHandlerContext).mockReturnValue(mockStore);
+    vi.mocked(findUndeclaredInput).mockReturnValue([]);
     vi.mocked(toApiGatewayResponse).mockReturnValue({
       statusCode: 200,
       body: '{"key":"value"}',
@@ -277,6 +285,37 @@ describe("createRouteHandler", () => {
       );
     });
 
+    it("adds the API Gateway request id to every log line of the request", async () => {
+      await invokeRoute();
+
+      expect(logger.appendKeys).toHaveBeenCalledExactlyOnceWith({
+        api_request_id: "api-request-id",
+      });
+    });
+
+    it("emits telemetry for each part of the request the route does not declare, and still calls the handler", async () => {
+      vi.mocked(findUndeclaredInput).mockReturnValue(["body", "query"]);
+
+      await invokeRoute();
+
+      expect(vi.mocked(emitTelemetry).mock.calls).toStrictEqual(
+        expect.arrayContaining([
+          [TelemetryEvent.request_undeclared_input, { part: "body", route }],
+          [TelemetryEvent.request_undeclared_input, { part: "query", route }],
+        ]),
+      );
+      expect(mockHandlerFn).toHaveBeenCalledOnce();
+    });
+
+    it("does not emit undeclared input telemetry when the route declares everything it was sent", async () => {
+      await invokeRoute();
+
+      expect(emitTelemetry).not.toHaveBeenCalledWith(
+        TelemetryEvent.request_undeclared_input,
+        expect.anything(),
+      );
+    });
+
     it("includes body schema in handler context for write methods", async () => {
       const schema = z.object({ key: z.literal("value") });
 
@@ -361,8 +400,9 @@ describe("createRouteHandler", () => {
 
       await registerRoute()(
         {
+          ...mockEvent,
           headers: { "X-Correlation-Id": "abc-123" },
-        } as unknown as LambdaEvent,
+        },
         mockContext,
       );
 
@@ -530,7 +570,7 @@ describe("createRouteHandler", () => {
 
       expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
         "Invalid request body",
-        { message: error.message },
+        { message: error.message, reason: "invalid", fields: [] },
       );
       expect(result).toStrictEqual(
         sdk.result(400, {
@@ -653,7 +693,10 @@ describe("createRouteHandler", () => {
         reason: "body validation failed",
         error: new RequestBodyParseError("Test error message"),
         expected: [
-          [TelemetryEvent.request_validation_failed, { part: "body" }],
+          [
+            TelemetryEvent.request_validation_failed,
+            { part: "body", reason: "invalid" },
+          ],
           [TelemetryEvent.domain_error_returned, { status: 400 }],
         ],
       },
@@ -696,8 +739,14 @@ describe("createRouteHandler", () => {
         );
 
         expect(vi.mocked(emitTelemetry).mock.calls).toStrictEqual([
-          [TelemetryEvent.domain_request_received, { method: "GET", path }],
-          ...expected.map(([event, details]) => [event, { ...details, path }]),
+          [
+            TelemetryEvent.domain_request_received,
+            { method: "GET", path, route },
+          ],
+          ...expected.map(([event, details]) => [
+            event,
+            { ...details, path, route },
+          ]),
         ]);
       },
     );

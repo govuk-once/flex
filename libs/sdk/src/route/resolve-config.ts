@@ -56,7 +56,7 @@ export interface ResolvedResource {
 /**
  * Resolves resource values from their source
  *
- * - `kms`, `ssm`: Values are known at deploy time and injected as env vars, which are read directly from process.env.
+ * - `kms`, `kms:list`, `ssm`: Values are known at deploy time and injected as env vars, which are read directly from process.env.
  * - `secret`, `ssm:runtime`: Values are fetched at runtime via Middy middleware and attached to the lambda context, so the env var refers to the resource name NOT the value
  */
 export function getRouteResources(

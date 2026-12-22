@@ -12,23 +12,19 @@ export const handler = route(
       const { status } = result.error;
 
       if (status === 404) {
-        logger.info("User not found, returning empty searches", {
-          status,
-          userId: auth.userId,
-        });
-
         return {
           status: 200,
           data: { searches: { selectedSearches: [] } },
         };
       }
 
-      logger.error("Failed to get user searches", { status });
+      logger.error("Failed to get user searches", {
+        status,
+        userId: auth.userId,
+      });
 
       throw new createHttpError.BadGateway(result.error.message);
     }
-
-    logger.info("Successfully fetched searches");
 
     return {
       status: 200,

@@ -1,9 +1,9 @@
 import { route } from "@domain";
-import createHttpError from "http-errors";
+import { throwUdpWriteError } from "@services/udp";
 
 export const handler = route(
   "DELETE /v1/activity/searches",
-  async ({ auth, integrations, logger }) => {
+  async ({ auth, integrations }) => {
     const postResult = await integrations.udpPostSearches({
       headers: { "requesting-service-user-id": auth.userId },
       body: {
@@ -14,25 +14,12 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
-      const { status } = postResult.error;
-
-      if (status === 409) {
-        logger.error("Delete rejected because a newer version already exists", {
-          status,
-          userId: auth.userId,
-        });
-
-        throw new createHttpError.Conflict();
-      }
-
-      logger.error(
-        `Post of empty (deleted) collection returned error ${JSON.stringify(postResult.error)}`,
-        {
-          userId: auth.userId,
-        },
-      );
-
-      throw new createHttpError.BadGateway();
+      throwUdpWriteError(postResult.error, {
+        userId: auth.userId,
+        conflictMessage:
+          "Delete rejected because a newer version already exists",
+        failureMessage: "Failed to delete all user searches",
+      });
     }
 
     return { status: 201 };

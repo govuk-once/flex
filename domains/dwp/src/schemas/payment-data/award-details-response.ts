@@ -122,7 +122,7 @@ export const SasAwards = z
     "GovUK App DWP - SasAwardDetails component of AwardDetailsResponse",
   );
 
-export const AwardDetails = z.object({
+export const AwardDetailsResponseSchema = z.object({
   ame_last_issued: z.object({
     status: z
       .string()
@@ -166,26 +166,5 @@ export const AwardDetails = z.object({
     data: z.array(SasAwards),
   }),
 });
-
-export const AwardDetailsResponseSchema = z
-  .object({
-    awardDetailsResponse: z.object({
-      statusCode: z
-        .string()
-        .min(3)
-        .regex(/^\d{3}$/)
-        .describe("Status code"),
-
-      status: z
-        .string()
-        .regex(/^[a-zA-Z]*$/)
-        .describe("Status text"),
-
-      data: AwardDetails,
-    }),
-  })
-  .describe(
-    "GovUK App DWP - A get request to fetch the award details details for benefit lines.",
-  );
 
 export type AwardDetailsResponse = z.infer<typeof AwardDetailsResponseSchema>;

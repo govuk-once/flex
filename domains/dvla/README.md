@@ -76,10 +76,12 @@ Returns the authenticated user's driving licence.
 
 **Extra `404` codes:**
 
-| Code         | Message                   |
-| ------------ | ------------------------- |
-| `GUK-404-04` | Driving Licence not found |
-| `GUK-404-05` | Resource not found        |
+| Code         | Message                                      |
+| ------------ | -------------------------------------------- |
+| `GUK-404-02` | Customer not found                           |
+| `GUK-404-04` | Driving Licence not found                    |
+| `GUK-404-05` | Resource not found                           |
+| `GUK-404-06` | Driving licence not found in Drivers service |
 
 ---
 

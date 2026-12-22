@@ -21,6 +21,8 @@ interface FlexApiDeploymentStackProps {
   deployedDomains: string[];
   publicRouteBindings: RouteBinding[];
   privateRouteBindings: RouteBinding[];
+  /** Forces a redeploy every run, as FlexPlatform stage updates reset the stage */
+  deployedAt?: string;
 }
 
 function buildRoutesHash(bindings: RouteBinding[]) {
@@ -36,14 +38,19 @@ function buildRoutesHash(bindings: RouteBinding[]) {
 }
 
 export class FlexApiDeploymentStack extends BaseStack {
-  #deployApi(id: string, restApiId: string, routesHash: string) {
+  #deployApi(
+    id: string,
+    restApiId: string,
+    routesHash: string,
+    deployedAt: string,
+  ) {
     const deployAction = {
       service: "APIGateway",
       action: "createDeployment",
       parameters: {
         restApiId,
         stageName: "prod",
-        description: `routes:${routesHash}`,
+        description: `routes:${routesHash} deployedAt:${deployedAt}`,
       },
       physicalResourceId: PhysicalResourceId.of(
         `flex-${id.toLowerCase()}-gateway-deployment`,
@@ -71,6 +78,7 @@ export class FlexApiDeploymentStack extends BaseStack {
       deployedDomains,
       publicRouteBindings,
       privateRouteBindings,
+      deployedAt = new Date().toISOString(),
     }: FlexApiDeploymentStackProps,
   ) {
     super(scope, id, {
@@ -92,6 +100,7 @@ export class FlexApiDeploymentStack extends BaseStack {
       "Public",
       publicRestApiId,
       buildRoutesHash(publicRouteBindings),
+      deployedAt,
     );
 
     const pause = new CfnPause(this, "DeployGap", 6);
@@ -102,6 +111,7 @@ export class FlexApiDeploymentStack extends BaseStack {
       "Private",
       privateRestApiId,
       buildRoutesHash(privateRouteBindings),
+      deployedAt,
     );
     privateDeploy.node.addDependency(pause.resource);
   }

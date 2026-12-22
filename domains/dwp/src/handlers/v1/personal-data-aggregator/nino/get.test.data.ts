@@ -1,12 +1,8 @@
-import { NinoResponse } from "@schemas/nino-response";
+import { NinoResponse } from "@schemas/personal-data/nino-response";
 
 export function getTestData(): NinoResponse {
   return {
-    statusCode: "200",
-    status: "success",
-    data: {
-      type: "Type 1",
-      identifier: "Identifier 1",
-    },
+    type: "Type 1",
+    identifier: "Identifier 1",
   };
 }

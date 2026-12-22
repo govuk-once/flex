@@ -194,27 +194,44 @@ describe("DVLA Service Gateway", () => {
       stubConsumerConfig(http);
     });
 
-    it("returns the customer driving licence", async ({ http, platform }) => {
-      http
-        .url(mockConsumerConfig.apiUrl)
-        .post("/govuk-app-service/v1/retrieve-customer-driving-licence", {
-          headers: mockAuthHeaders,
-          body: { linkingId: mockLinkingId },
-        })
-        .reply(200, mockCustomerLicence);
+    it.for([
+      {
+        scenario: "both status qualifier fields",
+        fields: {
+          statusQualifier: "Short period disqualification",
+          disqualifiedUntil: "2030-06-30",
+        },
+      },
+      {
+        scenario: "neither status qualifier field",
+        fields: {},
+      },
+    ])(
+      "returns the customer driving licence with $scenario",
+      async ({ fields }, { http, platform }) => {
+        const mockLicence = { ...mockCustomerLicence, ...fields };
 
-      const result = await handler(
-        platform.gatewayEvent.get("/v1/customer/licence", {
-          headers: { auth: mockJwt },
-          query: { linkingId: mockLinkingId },
-        }),
-        platform.context(),
-      );
+        http
+          .url(mockConsumerConfig.apiUrl)
+          .post("/govuk-app-service/v1/retrieve-customer-driving-licence", {
+            headers: mockAuthHeaders,
+            body: { linkingId: mockLinkingId },
+          })
+          .reply(200, mockLicence);
 
-      expect(result).toStrictEqual(
-        platform.gatewayResult(200, { body: mockCustomerLicence }),
-      );
-    });
+        const result = await handler(
+          platform.gatewayEvent.get("/v1/customer/licence", {
+            headers: { auth: mockJwt },
+            query: { linkingId: mockLinkingId },
+          }),
+          platform.context(),
+        );
+
+        expect(result).toStrictEqual(
+          platform.gatewayResult(200, { body: mockLicence }),
+        );
+      },
+    );
   });
 
   describe("GET /v1/customer/vehicles", () => {

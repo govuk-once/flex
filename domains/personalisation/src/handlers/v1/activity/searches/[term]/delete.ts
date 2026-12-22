@@ -1,5 +1,6 @@
 import { route } from "@domain";
 import { SearchTerm, UserSearches } from "@schemas/search";
+import { throwUdpWriteError } from "@services/udp";
 import createHttpError from "http-errors";
 
 export const handler = route(
@@ -21,13 +22,10 @@ export const handler = route(
       if (result.ok) {
         existingUserSearches = result.data;
       } else if (result.error.status === 404) {
-        logger.info("Existing search data not found, returning", {
-          userId: userId,
-        });
-
         return { status: 204 };
       } else {
-        logger.error("Failed to get existing searches, not saving search", {
+        logger.error("Failed to get existing searches, not deleting search", {
+          status: result.error.status,
           userId: userId,
         });
 
@@ -43,20 +41,9 @@ export const handler = route(
             searchTerm.term.toLowerCase() !== normalisedTermToRemove,
         );
       } else {
-        logger.info(
-          "Existing search data does not contain the specified search term, returning",
-          {
-            userId: userId,
-          },
-        );
-
         return { status: 200 };
       }
     } else {
-      logger.info("No valid term specified, returning", {
-        userId: userId,
-      });
-
       return { status: 201 };
     }
 
@@ -70,26 +57,13 @@ export const handler = route(
     });
 
     if (!postResult.ok) {
-      const { status, message, body } = postResult.error;
-
-      if (status === 409) {
-        logger.error("Delete rejected because a newer version already exists", {
-          status,
-          userId: userId,
-        });
-
-        throw new createHttpError.Conflict();
-      }
-
-      logger.error(
-        `Failed to delete specified user search (${message}), (${JSON.stringify(body)})`,
-        { status },
-      );
-
-      throw new createHttpError.BadGateway();
+      throwUdpWriteError(postResult.error, {
+        userId: userId,
+        conflictMessage:
+          "Delete rejected because a newer version already exists",
+        failureMessage: "Failed to delete specified user search",
+      });
     }
-
-    logger.info("Successfully deleted search");
 
     return { status: 201 };
   },

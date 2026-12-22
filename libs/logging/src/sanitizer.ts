@@ -146,8 +146,9 @@ export function addSensitivePattern(pattern: RegExp) {
  * Adds a secret value to be redacted from logs. Objects and arrays are walked
  * so a JSON secret registers each of its string values.
  *
- * The SDK calls this for every `secret` resource a route loads. Call it
- * yourself for secrets fetched by any other means.
+ * The SDK calls this for every `secret` resource a route loads, and service
+ * gateways for every `secret` resource they resolve. Call it yourself for
+ * secrets fetched by any other means.
  */
 export function addSecretValue(value: unknown): void {
   if (typeof value === "string") {

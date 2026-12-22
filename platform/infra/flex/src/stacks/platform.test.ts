@@ -228,6 +228,44 @@ describe("FlexPlatformStack WAF request logging", () => {
   });
 });
 
+describe("FlexPlatformStack API access logs", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("records who rejected a request and its trace id on both gateways, alongside the fields the alarms filter on", async () => {
+    const template = Template.fromStack(await synthesise("staging"));
+
+    const formats = Object.values(
+      template.findResources("AWS::ApiGateway::Stage"),
+    ).map(
+      (stage) =>
+        JSON.parse(
+          (stage as { Properties: { AccessLogSetting: { Format: string } } })
+            .Properties.AccessLogSetting.Format,
+        ) as Record<string, string>,
+    );
+
+    expect(formats).toHaveLength(2);
+    formats.forEach((format) => {
+      expect(format).toStrictEqual({
+        requestId: "$context.requestId",
+        ip: "$context.identity.sourceIp",
+        user: "$context.identity.user",
+        caller: "$context.identity.caller",
+        requestTime: "$context.requestTime",
+        httpMethod: "$context.httpMethod",
+        resourcePath: "$context.resourcePath",
+        status: "$context.status",
+        protocol: "$context.protocol",
+        responseLength: "$context.responseLength",
+        errorResponseType: "$context.error.responseType",
+        xrayTraceId: "$context.xrayTraceId",
+      });
+    });
+  });
+});
+
 describe("FlexPlatformStack private gateway policy", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

@@ -3,11 +3,18 @@ import { domain } from "@flex/sdk";
 import {
   AwardAggregatorResponseSchema,
   AwardDetailsResponseSchema,
+  BankValidationRequestSchema,
+  BenefitTypeResponseSchema,
+  BenefitTypeSchema,
   CAPIClaimsResponseSchema,
   CitizenPreferenceResponseSchema,
   CoreBioResponseSchema,
+  GuidResponseSchema,
+  JSAPSNotesResponseSchema,
+  NationalityResponseSchema,
   NinoResponseSchema,
   PaymentsQueryResponseSchema,
+  RelationshipsResponseSchema,
   ResidencyResponseSchema,
 } from "./src/schemas";
 
@@ -18,9 +25,7 @@ export const { config, route, routeContext } = domain({
     access: "isolated",
     function: { timeoutSeconds: 30 },
   },
-  resources: {
-    encryptionKeyArn: { type: "kms", path: "/flex-secret/encryption-key" },
-  },
+  resources: {},
   integrations: {},
   routes: {
     v1: {
@@ -29,7 +34,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "award-aggregator",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: AwardAggregatorResponseSchema,
           },
         },
@@ -39,7 +44,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "award-details",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: AwardDetailsResponseSchema,
           },
         },
@@ -49,7 +54,17 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "payments-query",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
+            response: PaymentsQueryResponseSchema,
+          },
+        },
+      },
+      "/payment-data-aggregator/payments-query/:scenario": {
+        GET: {
+          public: {
+            name: "payments-query-scenario",
+            integrations: [],
+            resources: [],
             response: PaymentsQueryResponseSchema,
           },
         },
@@ -59,8 +74,18 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "capi-claims",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: CAPIClaimsResponseSchema,
+          },
+        },
+      },
+      "/payment-data-aggregator/bank-validation": {
+        POST: {
+          public: {
+            name: "bank-validation",
+            integrations: [],
+            resources: [],
+            body: BankValidationRequestSchema,
           },
         },
       },
@@ -69,7 +94,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "core-bio",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: CoreBioResponseSchema,
           },
         },
@@ -79,7 +104,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "residency",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: ResidencyResponseSchema,
           },
         },
@@ -89,7 +114,7 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "citizen-preference",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: CitizenPreferenceResponseSchema,
           },
         },
@@ -99,8 +124,68 @@ export const { config, route, routeContext } = domain({
           public: {
             name: "nino",
             integrations: [],
-            resources: ["encryptionKeyArn"],
+            resources: [],
             response: NinoResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/guid": {
+        GET: {
+          public: {
+            name: "guid",
+            integrations: [],
+            resources: [],
+            response: GuidResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/relationship": {
+        GET: {
+          public: {
+            name: "relationship",
+            integrations: [],
+            resources: [],
+            response: RelationshipsResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/nationality": {
+        GET: {
+          public: {
+            name: "nationality",
+            integrations: [],
+            resources: [],
+            response: NationalityResponseSchema,
+          },
+        },
+      },
+      "/personal-data-aggregator/jsaps-notes": {
+        GET: {
+          public: {
+            name: "jsaps-notes",
+            integrations: [],
+            resources: [],
+            response: JSAPSNotesResponseSchema,
+          },
+        },
+      },
+      "/reference-data/benefit-types": {
+        GET: {
+          public: {
+            name: "benefit-types",
+            integrations: [],
+            resources: [],
+            response: BenefitTypeResponseSchema,
+          },
+        },
+      },
+      "/reference-data/benefit-types/:code": {
+        GET: {
+          public: {
+            name: "benefit-type",
+            integrations: [],
+            resources: [],
+            response: BenefitTypeSchema,
           },
         },
       },

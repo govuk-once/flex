@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@aws-lambda-powertools/parameters": "2.37.0",
-    "@aws-sdk/client-cloudwatch": "3.1176.0",
+    "@aws-sdk/client-cloudwatch": "3.1184.0",
     "@flex/testing": "workspace:*",
     "@flex/utils": "workspace:*",
     "axios": "1.21.1",
@@ -28,9 +28,9 @@
   },
   "devDependencies": {
     "@flex/config": "workspace:*",
-    "@types/node": "26.6.6",
-    "eslint": "10.15.0",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

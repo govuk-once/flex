@@ -53,11 +53,13 @@ Details: `auth_success` carries `pairwiseId`, a pseudonymous user identifier (it
 
 | Event                      | Meaning                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `domain_request_received`  | A request reached a domain. Carries `method` (GET, POST etc.) and `path` (the address requested). |
-| `domain_response_returned` | The domain answered successfully. Carries `status` (the HTTP status code).                        |
-| `domain_error_returned`    | The domain answered with an error. Carries `status` and `path`.                                   |
+| `domain_request_received`  | A request reached a domain. Carries `method` (GET, POST etc.), `path` (the address requested) and `route`. |
+| `domain_response_returned` | The domain answered successfully. Carries `status` (the HTTP status code).                                 |
+| `domain_error_returned`    | The domain answered with an error. Carries `status`, `path` and `route`.                                   |
 
 Every request produces exactly one `domain_request_received` and then exactly one of the other two, so the ratio between them is the domain success rate.
+
+`route` is the route as it is declared, with its parameters unfilled (for example `/app/dvla/v1/vehicle-enquiry/{reg}`), whereas `path` is the address the caller actually requested. Group by `route` to count per endpoint; `path` differs for every value of a parameter.
 
 ### Service gateway (internal relay)
 
@@ -82,22 +84,24 @@ Sent and received should track each other closely; a persistent gap between them
 
 ### General (cross cutting)
 
-These three can occur in more than one area, so they are best read alongside the events around them.
+These four can occur in more than one area, so they are best read alongside the events around them.
 
 | Event                        | Meaning                                                                                                                                                                                                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request_validation_failed`  | An incoming request was rejected because it was badly formed. Carries `part` (whether the headers, query or body were at fault). This separates "the caller sent something wrong" from genuine platform errors, so error rates are not polluted by client mistakes. |
-| `response_validation_failed` | An answer (usually from an external service) did not match the format the platform expects. This signals a contract break, i.e. an external service changing its output, which is a different problem from that service being down.                                 |
+| `request_validation_failed`  | An incoming request was rejected because it was badly formed. Carries `part` (whether the headers, query or body were at fault) and `route`. A rejected body also carries `reason`: `content_type` (not sent as JSON), `malformed` (not valid JSON) or `invalid` (valid JSON that did not match the route's schema). This separates "the caller sent something wrong" from genuine platform errors, so error rates are not polluted by client mistakes. |
+| `request_undeclared_input`   | A request carried a body or query string on a route that does not declare one. Carries `part` (`body` or `query`) and `route`. The input is discarded and the request is handled as normal, so this event is the only record that it was sent. An empty JSON object or array is not counted. |
+| `response_validation_failed` | An answer (usually from an external service) did not match the format the platform expects. Carries `route`. This signals a contract break, i.e. an external service changing its output, which is a different problem from that service being down.                                 |
 | `error_thrown`               | An unexpected internal error occurred. Carries `reason`. Any sustained volume of this event indicates a platform fault.                                                                                                                                             |
 
 ## Standard context on every event
 
-Events from the platform's services arrive as log entries that also carry standard context added automatically: the service name, a timestamp, the request identifier, and tracing identifiers. The CFF events are leaner (that environment is severely constrained) and carry only the fields listed above plus a timestamp added by the logging system; the `correlationId` in their details is the field that ties them to the rest of a request's chain.
+Events from the platform's services arrive as log entries that also carry standard context added automatically: the service name, a timestamp, the request identifier, the API Gateway request identifier (`api_request_id`, which matches `requestId` in the API Gateway access log), and tracing identifiers. The CFF events are leaner (that environment is severely constrained) and carry only the fields listed above plus a timestamp added by the logging system; the `correlationId` in their details is the field that ties them to the rest of a request's chain.
 
 ## Caveats worth knowing
 
 - Nothing is flowing to an analytics platform yet. The events exist in CloudWatch logs today; the export comes later.
 - One user action can legitimately produce many events (the full chain above), so event counts are not request counts. `domain_request_received` is the closest thing to a request count.
+- `request_undeclared_input` is not a failure. A steady background level is expected from clients that append harmless query parameters; it is a change in volume, or a concentration on one route, that is worth a look.
 - Failure events deliberately overlap: a bad request to the gateway produces both a `request_validation_failed` (why) and a `service_gateway_error_returned` (what the caller saw). Counting both as separate incidents would double count.
 - `third_party_request_timeout` depends on a time limit being set on the call, which is not yet configured everywhere, so early data will likely show such failures under `third_party_request_error` instead.
 - The three transport level events (`third_party_request_retried`, `third_party_request_timeout`, `third_party_request_error`) cover every outbound call the platform makes, which includes the internal calls from domains to the service gateway as well as calls to external organisations. The `url` field distinguishes them: internal calls go to the platform's own gateway address rather than an external one.

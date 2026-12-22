@@ -142,12 +142,15 @@ Any domain with `integrations` must declare a resource with the path `/flex/apig
 
 Without it, the integration setup throws `"/flex/apigw/private/gateway-url" resource was not found` when the Lambda starts.
 
-| Type            | Source              | Resolved                  | Handler gets        |
-| --------------- | ------------------- | ------------------------- | ------------------- |
-| `"ssm"`         | SSM Parameter Store | At deploy                 | The parameter value |
-| `"ssm:runtime"` | SSM Parameter Store | At runtime, by middleware | The parameter value |
-| `"secret"`      | Secrets Manager     | At runtime, by middleware | The secret value    |
-| `"kms"`         | KMS key alias       | At deploy                 | The key ARN         |
+| Type            | Source              | Resolved                  | Handler gets                       |
+| --------------- | ------------------- | ------------------------- | ---------------------------------- |
+| `"ssm"`         | SSM Parameter Store | At deploy                 | The parameter value                |
+| `"ssm:runtime"` | SSM Parameter Store | At runtime, by middleware | The parameter value                |
+| `"secret"`      | Secrets Manager     | At runtime, by middleware | The secret value                   |
+| `"kms"`         | KMS key alias       | At deploy                 | The key ARN                        |
+| `"kms:list"`    | SSM Parameter Store | At deploy                 | A comma separated list of key ARNs |
+
+A `"kms:list"` resource is an SSM parameter holding a comma separated list of KMS key ARNs, without spaces. The function can decrypt with every key in the list.
 
 Deploy-time values are baked into the Lambda environment, so a change needs a redeploy. Runtime values are fetched by the handler middleware, and only the name is stored in the environment.
 

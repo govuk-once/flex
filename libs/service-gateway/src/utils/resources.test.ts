@@ -1,4 +1,5 @@
 import { getSecret } from "@aws-lambda-powertools/parameters/secrets";
+import { addSecretValue } from "@flex/logging";
 import { it } from "@flex/testing";
 import { NonEmptyString } from "@flex/utils";
 import type { Mock } from "vitest";
@@ -11,6 +12,7 @@ import { resolveResources } from "./resources";
 vi.mock("@aws-lambda-powertools/parameters/secrets", () => ({
   getSecret: vi.fn(),
 }));
+vi.mock("@flex/logging");
 
 const mockGetSecret = vi.mocked(getSecret) as unknown as Mock<
   (arn: string) => Promise<Record<string, unknown> | undefined>
@@ -69,6 +71,49 @@ describe("resolveResources", () => {
     expect(result).toStrictEqual({ consumerConfig: mockSecretRawConfig });
   });
 
+  it("registers the raw secret for log redaction", async ({ env }) => {
+    env.set({ [mockSecretEnv]: mockSecretArn });
+
+    const rawSecret = { ...mockSecretRawConfig, key: "value" };
+    mockGetSecret.mockResolvedValue(rawSecret);
+
+    await resolveResources({ consumerConfig: mockSecretResource });
+
+    expect(addSecretValue).toHaveBeenCalledExactlyOnceWith(rawSecret);
+  });
+
+  it("registers the secret on every resolve so rotated values are redacted", async ({
+    env,
+  }) => {
+    env.set({ [mockSecretEnv]: mockSecretArn });
+
+    const rotatedConfig = { ...mockSecretRawConfig, apiKey: "rotated-key" }; // pragma: allowlist secret
+    mockGetSecret
+      .mockResolvedValueOnce(mockSecretRawConfig)
+      .mockResolvedValueOnce(rotatedConfig);
+
+    await resolveResources({ consumerConfig: mockSecretResource });
+    await resolveResources({ consumerConfig: mockSecretResource });
+
+    expect(addSecretValue).toHaveBeenCalledTimes(2);
+    expect(addSecretValue).toHaveBeenNthCalledWith(1, mockSecretRawConfig);
+    expect(addSecretValue).toHaveBeenNthCalledWith(2, rotatedConfig);
+  });
+
+  it("registers the secret even when it fails schema validation", async ({
+    env,
+  }) => {
+    env.set({ [mockSecretEnv]: mockSecretArn });
+
+    const invalidSecret = { apiKey: "test-api-key" }; // pragma: allowlist secret
+    mockGetSecret.mockResolvedValue(invalidSecret);
+
+    await expect(
+      resolveResources({ consumerConfig: mockSecretResource }),
+    ).rejects.toThrow(`Invalid config for "${mockSecretResource.path}"`);
+    expect(addSecretValue).toHaveBeenCalledExactlyOnceWith(invalidSecret);
+  });
+
   it("ignores all non-secret resources", async ({ env }) => {
     env.set({ [mockSecretEnv]: mockSecretArn });
 
@@ -91,6 +136,7 @@ describe("resolveResources", () => {
     });
 
     expect(getSecret).not.toHaveBeenCalled();
+    expect(addSecretValue).not.toHaveBeenCalled();
     expect(result).toStrictEqual({});
   });
 

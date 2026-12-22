@@ -1,4 +1,5 @@
 import { addSecretValue, injectLambdaContext, logger } from "@flex/logging";
+import { emitTelemetry, TelemetryEvent } from "@flex/telemetry";
 import { it } from "@flex/testing";
 import httpErrorHandler from "@middy/http-error-handler";
 import httpHeaderNormalizer from "@middy/http-header-normalizer";
@@ -12,6 +13,7 @@ import { configureMiddleware } from "./middleware";
 import type { ResolvedResource } from "./resolve-config";
 
 vi.mock("@flex/logging");
+vi.mock("@flex/telemetry");
 vi.mock("@middy/http-error-handler");
 vi.mock("@middy/http-header-normalizer");
 vi.mock("@middy/http-json-body-parser");
@@ -38,6 +40,24 @@ const options: MiddlewareOptions = {
 
 interface RedactionMiddleware {
   before: (request: { context: Record<string, unknown> }) => void;
+}
+
+interface BodyParserReporter {
+  onError: (request: {
+    error: unknown;
+    event: Record<string, unknown>;
+  }) => void;
+}
+
+function findBodyParserReporter(): BodyParserReporter | undefined {
+  return mockMiddyUse.mock.calls
+    .map(([middleware]: unknown[]) => middleware)
+    .find(
+      (middleware): middleware is BodyParserReporter =>
+        typeof middleware === "object" &&
+        middleware !== null &&
+        "onError" in middleware,
+    );
 }
 
 function findRedactionMiddleware(): RedactionMiddleware | undefined {
@@ -151,6 +171,49 @@ describe("configureMiddleware", () => {
       configureMiddleware(options);
 
       expect(httpJsonBodyParser).not.toHaveBeenCalled();
+    });
+
+    it.for([
+      {
+        rejection: "a non JSON content type",
+        statusCode: 415,
+        reason: "content_type",
+      },
+      { rejection: "malformed JSON", statusCode: 422, reason: "malformed" },
+    ])(
+      "emits request validation telemetry when the body parser rejects $rejection",
+      ({ statusCode, reason }) => {
+        configureMiddleware({ ...options, hasRequestBody: true });
+
+        findBodyParserReporter()?.onError({
+          error: {
+            statusCode,
+            cause: { package: "@middy/http-json-body-parser" },
+          },
+          event: { path: "/v1/todos/123", resource: "/v1/todos/{id}" },
+        });
+
+        expect(emitTelemetry).toHaveBeenCalledExactlyOnceWith(
+          TelemetryEvent.request_validation_failed,
+          {
+            part: "body",
+            reason,
+            path: "/v1/todos/123",
+            route: "/v1/todos/{id}",
+          },
+        );
+      },
+    );
+
+    it("does not emit request validation telemetry for an error the body parser did not raise", () => {
+      configureMiddleware({ ...options, hasRequestBody: true });
+
+      findBodyParserReporter()?.onError({
+        error: new Error("thrown by the handler"),
+        event: { path: "/v1/todos/123", resource: "/v1/todos/{id}" },
+      });
+
+      expect(emitTelemetry).not.toHaveBeenCalled();
     });
   });
 

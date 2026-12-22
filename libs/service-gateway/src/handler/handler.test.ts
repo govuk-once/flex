@@ -49,6 +49,7 @@ vi.mock("@flex/logging", () => ({
     debug: vi.fn(),
     setServiceName: vi.fn(),
     setLogLevel: vi.fn(),
+    appendKeys: vi.fn(),
   },
 }));
 vi.mock("../utils/resources", () => ({ resolveResources: vi.fn() }));
@@ -369,6 +370,37 @@ describe("buildHandler", () => {
     expect(result).toStrictEqual(
       platform.gatewayResult(400, { body: expected }),
     );
+  });
+
+  it("adds the API Gateway request id to every log line of the request", async ({
+    platform,
+  }) => {
+    await handler(platform);
+
+    expect(logger.appendKeys).toHaveBeenCalledWith({
+      api_request_id: "test-request-id",
+    });
+  });
+
+  it("names the matched route in the telemetry for a request that fails validation", async ({
+    platform,
+  }) => {
+    vi.mocked(parseRequest).mockImplementation(() => {
+      throw new RequestBodyParseError("test body error");
+    });
+
+    await handler(platform);
+
+    expect(logger.info).toHaveBeenCalledWith("telemetry", {
+      telemetry: {
+        event: "request_validation_failed",
+        details: {
+          part: "body",
+          reason: "invalid",
+          route: testMatchedRoute.key,
+        },
+      },
+    });
   });
 
   it("propagates the status code thrown by http-error", async ({
