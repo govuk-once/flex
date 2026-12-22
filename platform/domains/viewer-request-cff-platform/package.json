@@ -14,9 +14,9 @@
   "devDependencies": {
     "@flex/config": "workspace:*",
     "@flex/testing": "workspace:*",
-    "@types/aws-lambda": "8.10.164",
-    "@types/node": "26.6.11",
-    "eslint": "10.16.0",
+    "@types/aws-lambda": "8.10.165",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
