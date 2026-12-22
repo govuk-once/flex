@@ -49,6 +49,18 @@ The script prints some progress text and `Cognito response diagnostics` lines, t
 
 Treat the token like a password. Don't share it or put it in logs.
 
+## Check it works
+
+Send the token as a bearer token in the `Authorization` header. This call returns the services linked to your account:
+
+```bash
+export TOKEN=<token>
+curl -H "Authorization: Bearer $TOKEN" \
+  "<FlexApiUrl>/app/udp/v1/identity"
+```
+
+`<FlexApiUrl>` is the staging API base URL from the Flex team. A `401` means the token is missing, expired or wrong. Run the script again for a fresh one.
+
 ## If it doesn't work
 
 | What you see                                                       | What it means                                                                                                                                                   | What to do                                                                                                                 |
