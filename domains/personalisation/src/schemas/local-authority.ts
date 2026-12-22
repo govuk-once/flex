@@ -12,16 +12,16 @@ export type Tier = z.output<typeof TierSchema>;
 
 export const ParentAuthoritySchema = z.object({
   name: NonEmptyString,
-  homepage_url: Url,
+  homepageUrl: Url,
   tier: TierSchema,
   slug: Slug,
 });
 export type ParentAuthority = z.output<typeof ParentAuthoritySchema>;
 
 export const LocalAuthoritySchema = z.object({
-  local_authority: z.object({
+  localAuthority: z.object({
     name: NonEmptyString,
-    homepage_url: Url,
+    homepageUrl: Url,
     tier: TierSchema,
     slug: Slug,
     parent: ParentAuthoritySchema.optional(),

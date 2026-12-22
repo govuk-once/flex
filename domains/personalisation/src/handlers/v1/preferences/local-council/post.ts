@@ -2,12 +2,10 @@ import { route } from "@domain";
 import createHttpError from "http-errors";
 
 export const handler = route(
-  "POST /v1/preferences/local-council/:id [private]",
-  async ({ pathParams, body, integrations, logger }) => {
-    const { id } = pathParams;
-
+  "POST /v1/preferences/local-council",
+  async ({ auth, body, integrations, logger }) => {
     const result = await integrations.udpSaveLocalAuthority({
-      path: `/${id}`,
+      headers: { "requesting-service-user-id": auth.userId },
       body,
     });
 
@@ -20,6 +18,6 @@ export const handler = route(
       throw new createHttpError.BadGateway();
     }
 
-    return { status: 200 };
+    return { status: 204 };
   },
 );

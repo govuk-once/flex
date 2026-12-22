@@ -253,6 +253,19 @@ export const handler = createHandler({
         body: { data: body },
       });
     },
+    "POST /v1/personalisation/preferences/local-council": ({
+      clients: { api },
+      resources: { consumerConfig },
+      body,
+      headers: { requestingServiceUserId },
+    }) => {
+      return api.post("/v1/personalisation/preferences/local-council", {
+        headers: withRequestedAt(
+          requestingUserHeaders(consumerConfig.apiKey, requestingServiceUserId),
+        ),
+        body: { data: body },
+      });
+    },
     "DELETE /v1/personalisation/activity/pages": ({
       clients: { api },
       resources: { consumerConfig },

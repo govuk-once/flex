@@ -82,7 +82,7 @@ export const createParentAuthority = (
   mergeFixture<ParentAuthority>(
     {
       name: "Derbyshire County Council",
-      homepage_url: "https://www.derbyshire.gov.uk/",
+      homepageUrl: "https://www.derbyshire.gov.uk/",
       tier,
       slug: "derbyshire",
     },
@@ -93,9 +93,9 @@ export const parentAuthority = createParentAuthority();
 export const createLocalAuthority = (overrides?: DeepPartial<LocalAuthority>) =>
   mergeFixture<LocalAuthority>(
     {
-      local_authority: {
+      localAuthority: {
         name: "Derbyshire Dales District Council",
-        homepage_url: "https://www.derbyshiredales.gov.uk/",
+        homepageUrl: "https://www.derbyshiredales.gov.uk/",
         tier: "district",
         slug: "derbyshire-dales",
         parent: parentAuthority,

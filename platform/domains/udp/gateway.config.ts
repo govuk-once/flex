@@ -7,6 +7,7 @@ import {
   createIdentityRequestBodySchema,
   identitiesResponseSchema,
 } from "./src/schemas/domain/identity";
+import { inboundSaveLocalAuthorityRequestSchema } from "./src/schemas/domain/local-council";
 import {
   domainNotificationsResponseSchema,
   inboundCreateOrUpdateNotificationsRequestSchema,
@@ -185,6 +186,16 @@ export const { config, createHandler } = defineGateway({
         },
       },
       body: inboundAddVisitedPageRequestSchema,
+    },
+    "POST /v1/personalisation/preferences/local-council": {
+      name: "saveLocalAuthority",
+      headers: {
+        requestingServiceUserId: {
+          name: "requesting-service-user-id",
+          required: true,
+        },
+      },
+      body: inboundSaveLocalAuthorityRequestSchema,
     },
     "DELETE /v1/personalisation/activity/pages": {
       name: "deleteVisitedPages",

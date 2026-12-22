@@ -1034,6 +1034,79 @@ describe("UDP Service Gateway", () => {
     });
   });
 
+  describe("POST /v1/personalisation/preferences/local-council", () => {
+    useFixedDate();
+
+    const body = {
+      localAuthority: {
+        name: "Bristol City Council",
+        homepageUrl: "https://www.bristol.gov.uk/",
+        tier: "unitary",
+        slug: "bristol",
+      },
+    };
+
+    it.beforeEach(({ http }) => {
+      stubConsumerConfig(http);
+    });
+
+    it("saves the local authority for the requesting user", async ({
+      http,
+      platform,
+    }) => {
+      http
+        .url(mockConsumerConfig.apiUrl)
+        .post("/v1/personalisation/preferences/local-council", {
+          headers: mockHeaders.withServiceUserIdRequestedAt,
+          body: { data: body },
+        })
+        .reply(200);
+
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          {
+            headers: {
+              "requesting-service-user-id": mockRequestingServiceUserId,
+            },
+            body,
+          },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toStrictEqual(platform.gatewayResult(200));
+    });
+  });
+
+  describe("POST /v1/personalisation/preferences/local-council validation", () => {
+    const localAuthority = {
+      name: "Bristol City Council",
+      homepageUrl: "https://www.bristol.gov.uk/",
+      tier: "unitary",
+      slug: "bristol",
+    };
+
+    it("returns 400 when the body is invalid", async ({ platform }) => {
+      const result = await handler(
+        platform.gatewayEvent.post(
+          "/v1/personalisation/preferences/local-council",
+          {
+            headers: {
+              "requesting-service-user-id": mockRequestingServiceUserId,
+            },
+            body: {
+              localAuthority: { ...localAuthority, tier: "parish" },
+            },
+          },
+        ),
+        platform.context(),
+      );
+
+      expect(result).toMatchObject({ statusCode: 400 });
+    });
+  });
+
   describe("POST /v1/personalisation/activity/pages validation", () => {
     const [mockPage] = mockPages;
 

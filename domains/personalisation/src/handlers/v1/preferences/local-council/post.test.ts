@@ -1,29 +1,31 @@
 import { it } from "@flex/testing";
-import { localAuthority, localCouncilId, userId } from "@tests/fixtures";
+import { localAuthority, userId } from "@tests/fixtures";
 import { describe, expect } from "vitest";
 
-import { handler } from "./post.private";
+import { handler } from "./post";
 
-describe("POST /v1/preferences/local-council/:id [private]", () => {
-  const endpoint = `/preferences/local-council/${localCouncilId}`;
-  const gatewayPath = `/personalisation/preferences/local-council/${localCouncilId}`;
+describe("POST /v1/preferences/local-council", () => {
+  const endpoint = "/preferences/local-council";
+  const gatewayPath = `/personalisation/preferences/local-council`;
 
-  it("returns 200 when the local authority is created", async ({
-    http,
-    sdk,
-  }) => {
-    http.gateway("udp").post(gatewayPath, { body: localAuthority }).reply(200);
+  it("returns 204 when the local authority is saved", async ({ http, sdk }) => {
+    http
+      .gateway("udp")
+      .post(gatewayPath, {
+        headers: { "requesting-service-user-id": userId },
+        body: localAuthority,
+      })
+      .reply(204);
 
     const result = await handler(
       sdk.event.post(endpoint, {
         auth: userId,
-        params: { id: localCouncilId },
         body: localAuthority,
       }),
       sdk.context(),
     );
 
-    expect(result.statusCode).toBe(200);
+    expect(result.statusCode).toBe(204);
     expect(result.body).toBe("");
   });
 
@@ -31,7 +33,6 @@ describe("POST /v1/preferences/local-council/:id [private]", () => {
     const result = await handler(
       sdk.event.post(endpoint, {
         auth: userId,
-        params: { id: localCouncilId },
       }),
       sdk.context(),
     );
@@ -43,12 +44,17 @@ describe("POST /v1/preferences/local-council/:id [private]", () => {
     http,
     sdk,
   }) => {
-    http.gateway("udp").post(gatewayPath, { body: localAuthority }).reply(500);
+    http
+      .gateway("udp")
+      .post(gatewayPath, {
+        headers: { "requesting-service-user-id": userId },
+        body: localAuthority,
+      })
+      .reply(500);
 
     const result = await handler(
       sdk.event.post(endpoint, {
         auth: userId,
-        params: { id: localCouncilId },
         body: localAuthority,
       }),
       sdk.context(),
