@@ -21,7 +21,7 @@ import {
 
 import { handler } from "./post";
 
-const MOCK_DVLA_JWT_ISSUER = "https://govuk-app-external-ui.dvla.gov.uk";
+const MOCK_DVLA_JWT_ISSUER = "https://customer-account-external-ui-ext.dvla.gov.uk/govuk-app";
 const MOCK_DVLA_CORRELATION_ID = "b7a1c9e0-1d2f-4a55-8c3e-0f9d7e6a5b44";
 const FIRST_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/first-key";
 const SECOND_KEY_ARN = "arn:aws:kms:eu-west-2:123456789012:key/second-key";
