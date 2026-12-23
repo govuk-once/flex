@@ -15,6 +15,7 @@ export const ServiceIdentityLinkRequestSchema = z.object({
   accessToken: NonEmptyString.optional(),
   refreshToken: NonEmptyString.optional(),
   idToken: NonEmptyString.optional(),
+  expiresAt: z.number().int().optional(),
 });
 export type ServiceIdentityLinkRequest = z.output<
   typeof ServiceIdentityLinkRequestSchema

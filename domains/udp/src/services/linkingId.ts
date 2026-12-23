@@ -13,6 +13,86 @@ type PostRouteContext = ReturnType<typeof _postCtx>;
 interface DvlaJwtPayload extends jose.JWTPayload {
   linking_id?: string;
   session?: string;
+  linking_id_expiry?: string | null;
+  correlation_id?: string | null;
+}
+
+/** DVLA's spec asks for a small clock skew allowance; 10 seconds is our choice, the spec gives no figure */
+const CLOCK_TOLERANCE_SECONDS = 10;
+
+/** DVLA linking tokens live for 60 seconds from iat */
+const DVLA_TOKEN_LIFETIME_SECONDS = 60;
+
+/** jose errors carry the decrypted payload, which must not be logged */
+function toLoggableJoseError(error: unknown) {
+  if (error instanceof jose.errors.JWTClaimValidationFailed) {
+    const { name, code, message, claim, reason } = error;
+    return { name, code, message, claim, reason };
+  }
+  if (error instanceof jose.errors.JOSEError) {
+    const { name, code, message } = error;
+    return { name, code, message };
+  }
+  if (error instanceof Error) {
+    const { name, message } = error;
+    return { name, message };
+  }
+  return { message: "Unknown error" };
+}
+
+/** Upper bound on a link's lifetime, whatever DVLA sends. Re-linking refreshes it */
+const MAX_LINK_LIFETIME_SECONDS = 365 * 24 * 60 * 60;
+
+/** ISO 8601 date-time with an explicit timezone, e.g. 2025-03-27T10:30:00Z */
+const ISO_8601_DATE_TIME =
+  /^(?<dateTime>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|[+-](?<offsetHour>\d{2}):(?<offsetMinute>\d{2}))$/;
+
+export type LinkingIdExpiry =
+  | { status: "missing" }
+  | { status: "valid"; expiresAt: number }
+  | { status: "capped"; expiresAt: number }
+  | { status: "malformed" }
+  | { status: "expired" };
+
+/** Parses DVLA's `linking_id_expiry`, accepting only an ISO 8601 date-time with a timezone */
+export function parseLinkingIdExpiry(
+  linkingIdExpiry: unknown,
+): LinkingIdExpiry {
+  // DVLA may send null rather than omit the claim, as it does for correlation_id
+  if (linkingIdExpiry === undefined || linkingIdExpiry === null) {
+    return { status: "missing" };
+  }
+  if (typeof linkingIdExpiry !== "string") return { status: "malformed" };
+
+  const groups = ISO_8601_DATE_TIME.exec(linkingIdExpiry)?.groups;
+  const dateTime = groups?.["dateTime"];
+  if (!dateTime) return { status: "malformed" };
+
+  const { offsetHour = "00", offsetMinute = "00" } = groups;
+  if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) {
+    return { status: "malformed" };
+  }
+
+  // Date.parse rolls impossible dates over (2026-02-30 becomes 2 March), so check the fields survive a round trip
+  const asUtc = new Date(`${dateTime}Z`);
+  if (
+    Number.isNaN(asUtc.getTime()) ||
+    asUtc.toISOString().slice(0, 19) !== dateTime
+  ) {
+    return { status: "malformed" };
+  }
+
+  const expiresAtMs = Date.parse(linkingIdExpiry);
+  if (expiresAtMs <= Date.now()) return { status: "expired" };
+
+  const expiresAt = Math.floor(expiresAtMs / 1000);
+  const maxExpiresAt =
+    Math.floor(Date.now() / 1000) + MAX_LINK_LIFETIME_SECONDS;
+
+  if (expiresAt > maxExpiresAt) {
+    return { status: "capped", expiresAt: maxExpiresAt };
+  }
+  return { status: "valid", expiresAt };
 }
 
 const kmsClient = new KMSClient({
@@ -154,13 +234,18 @@ async function verifyJwtAndExtractPayload(
 
     const { payload } = await jose.jwtVerify<DvlaJwtPayload>(signedJwt, JWKS, {
       currentDate: new Date(),
-      clockTolerance: 0,
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
       issuer: ctx.resources.dvlaJwtIssuer,
+      algorithms: ["PS256"],
+      requiredClaims: ["exp", "iat"],
+      maxTokenAge: DVLA_TOKEN_LIFETIME_SECONDS,
     });
 
     return payload;
   } catch (error) {
-    ctx.logger.error("Failed to verify internal JWT signature", { error });
+    ctx.logger.error("Failed to verify internal JWT signature", {
+      error: toLoggableJoseError(error),
+    });
     return null;
   }
 }
@@ -168,6 +253,7 @@ async function verifyJwtAndExtractPayload(
 function verifySessionHash(
   sessionHash: string,
   accessToken: string,
+  dvlaCorrelationId: string | null | undefined,
   ctx: PostRouteContext,
 ): void {
   //eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -190,10 +276,7 @@ function verifySessionHash(
     .digest("hex");
 
   if (sessionHash !== calculatedHash) {
-    ctx.logger.error("Session hash did not match", {
-      sessionHash,
-      calculatedHash,
-    });
+    ctx.logger.error("Session hash did not match", { dvlaCorrelationId });
     throw new createHttpError.Unauthorized();
   }
 }
@@ -203,7 +286,7 @@ export async function extractServiceId(
   linkingToken: string,
   accessToken: string,
   ctx: PostRouteContext,
-): Promise<string | null> {
+): Promise<{ serviceId: string; expiresAt?: number } | null> {
   if (service.toLowerCase() !== "dvla") throw new createHttpError.Forbidden();
 
   const decryptedSignedJwt = await decryptJweToken(linkingToken, ctx);
@@ -224,9 +307,45 @@ export async function extractServiceId(
     ctx,
   );
 
-  if (!payload?.linking_id || !payload.session) {
+  if (!payload) return null;
+
+  const dvlaCorrelationId = payload.correlation_id;
+
+  // session is required: it binds the DVLA token to the signed-in user
+  if (!payload.linking_id || !payload.session) {
+    ctx.logger.error("DVLA linking token is missing required claims", {
+      dvlaCorrelationId,
+      missingLinkingId: !payload.linking_id,
+      missingSession: !payload.session,
+    });
     return null;
   }
-  verifySessionHash(payload.session, accessToken, ctx);
-  return payload.linking_id;
+
+  verifySessionHash(payload.session, accessToken, dvlaCorrelationId, ctx);
+  ctx.logger.info("DVLA linking token verified", { dvlaCorrelationId });
+
+  const expiry = parseLinkingIdExpiry(payload.linking_id_expiry);
+
+  // Never log the claim's value: DVLA's spec says not to log the token's contents
+  if (expiry.status === "malformed" || expiry.status === "expired") {
+    ctx.logger.error("DVLA linking_id_expiry is unusable", {
+      dvlaCorrelationId,
+      reason: expiry.status,
+    });
+    return null;
+  }
+  if (expiry.status === "missing") {
+    ctx.logger.info(
+      "DVLA linking token has no linking_id_expiry, so the default link expiry applies",
+      { dvlaCorrelationId },
+    );
+    return { serviceId: payload.linking_id };
+  }
+  if (expiry.status === "capped") {
+    ctx.logger.warn(
+      "DVLA linking_id_expiry is more than a year away, so it has been capped at a year",
+      { dvlaCorrelationId },
+    );
+  }
+  return { serviceId: payload.linking_id, expiresAt: expiry.expiresAt };
 }

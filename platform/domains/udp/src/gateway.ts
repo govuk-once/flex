@@ -78,7 +78,9 @@ export const handler = createHandler({
         headers: { "x-api-key": consumerConfig.apiKey },
         body: {
           ...body,
-          expiresAt: Math.floor(Date.now() / 1000) + SIXTY_DAYS_IN_SECONDS,
+          expiresAt:
+            body.expiresAt ??
+            Math.floor(Date.now() / 1000) + SIXTY_DAYS_IN_SECONDS,
         },
       });
     },
