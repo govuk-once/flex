@@ -17,8 +17,11 @@ interface DvlaJwtPayload extends jose.JWTPayload {
   correlation_id?: string | null;
 }
 
-/** DVLA linking tokens only live for 60 seconds, so allow for small clock differences */
-const CLOCK_TOLERANCE_SECONDS = 30;
+/** DVLA's spec asks for a small clock skew allowance; 10 seconds is our choice, the spec gives no figure */
+const CLOCK_TOLERANCE_SECONDS = 10;
+
+/** DVLA linking tokens live for 60 seconds from iat */
+const DVLA_TOKEN_LIFETIME_SECONDS = 60;
 
 /** jose errors carry the decrypted payload, which must not be logged */
 function toLoggableJoseError(error: unknown) {
@@ -233,6 +236,9 @@ async function verifyJwtAndExtractPayload(
       currentDate: new Date(),
       clockTolerance: CLOCK_TOLERANCE_SECONDS,
       issuer: ctx.resources.dvlaJwtIssuer,
+      algorithms: ["PS256"],
+      requiredClaims: ["exp", "iat"],
+      maxTokenAge: DVLA_TOKEN_LIFETIME_SECONDS,
     });
 
     return payload;

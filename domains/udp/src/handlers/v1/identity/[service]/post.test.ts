@@ -134,6 +134,12 @@ type MockDvlaJwtOptions = {
   issuer?: string;
   audience?: string;
   linkingIdExpiry?: string | null;
+  omitExp?: boolean;
+  omitIat?: boolean;
+  /** iat = now + n (negative means in the past); exp = iat + (lifetimeSeconds ?? 60) */
+  issuedInFutureBySeconds?: number;
+  /** overrides the 60-second gap between iat and exp */
+  lifetimeSeconds?: number;
 };
 
 const createMockDvlaJwt = async (
@@ -143,13 +149,25 @@ const createMockDvlaJwt = async (
 ) => {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const alg = options?.invalidAlg ? "RS256" : "PS256";
-  const expiredBySeconds = options?.isExpired
-    ? 3600
-    : options?.expiredBySeconds;
-  const expiresAt =
-    expiredBySeconds === undefined
-      ? nowSeconds + 3600
-      : nowSeconds - expiredBySeconds;
+  const lifetime = options?.lifetimeSeconds ?? 60;
+
+  // Determine iat and exp according to the requested scenario
+  let iat: number;
+  let exp: number;
+
+  if (options?.issuedInFutureBySeconds !== undefined) {
+    iat = nowSeconds + options.issuedInFutureBySeconds;
+    exp = iat + lifetime;
+  } else {
+    const expiredBySeconds = options?.isExpired
+      ? 3600
+      : options?.expiredBySeconds;
+    exp =
+      expiredBySeconds === undefined
+        ? nowSeconds + 60
+        : nowSeconds - expiredBySeconds;
+    iat = exp - lifetime;
+  }
 
   const payload: Record<string, string | number | null> = {
     iss: options?.issuer ?? MOCK_DVLA_JWT_ISSUER,
@@ -168,14 +186,19 @@ const createMockDvlaJwt = async (
     payload.linking_id_expiry = options.linkingIdExpiry;
   }
 
-  const jwtSigner = new jose.SignJWT(payload)
-    .setProtectedHeader({
-      alg,
-      typ: "JWT",
-      kid: "alias/nonprod-govuk-app-jwt-signing-key",
-    })
-    .setIssuedAt(expiresAt - 3600)
-    .setExpirationTime(expiresAt);
+  const jwtSigner = new jose.SignJWT(payload).setProtectedHeader({
+    alg,
+    typ: "JWT",
+    kid: "alias/nonprod-govuk-app-jwt-signing-key",
+  });
+
+  if (!options?.omitIat) {
+    jwtSigner.setIssuedAt(iat);
+  }
+
+  if (!options?.omitExp) {
+    jwtSigner.setExpirationTime(exp);
+  }
 
   if (options?.invalidAlg) {
     const { privateKey: badPriv } = await jose.generateKeyPair("RS256");
@@ -871,7 +894,7 @@ describe("POST /v1/identity/:service", () => {
     const sub = uuid;
     const { accessToken, sessionHash } = await createMockSession(sub);
     const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
-      expiredBySeconds: 10,
+      expiredBySeconds: 5,
     });
 
     http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
@@ -909,7 +932,159 @@ describe("POST /v1/identity/:service", () => {
     const sub = uuid;
     const { accessToken, sessionHash } = await createMockSession(sub);
     const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
-      expiredBySeconds: 60,
+      expiredBySeconds: 15,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("returns 401 when the DVLA linking token has no exp claim", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      omitExp: true,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("returns 401 when the DVLA linking token has no iat claim", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      omitIat: true,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("returns 201 when iat is in the future within the clock tolerance", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      issuedInFutureBySeconds: 5,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+    http
+      .gateway("udp")
+      .get(`/identity/${dvlaService}`, {
+        headers: { "User-Id": userId },
+      })
+      .reply(404);
+    http
+      .gateway("udp")
+      .post(`/identity/${dvlaService}/${serviceId}`)
+      .reply(201);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(201);
+  });
+
+  it("returns 401 when iat is in the future beyond the clock tolerance", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      issuedInFutureBySeconds: 15,
+    });
+
+    http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
+
+    const result = await handler(
+      sdk.event.post(targetDvlaEndpoint, {
+        auth: userId,
+        body: serviceIdentityLinkRequest,
+        params: { service: dvlaService },
+        headers: {
+          "x-linking-token": dvlaJweToken,
+          Authorization: accessToken,
+        },
+      }),
+      sdk.context({ secrets }),
+    );
+
+    expect(result.statusCode).toBe(401);
+  });
+
+  it("returns 401 when the token is older than 60 seconds even though exp has not passed", async ({
+    http,
+    sdk,
+  }) => {
+    const sub = uuid;
+    const { accessToken, sessionHash } = await createMockSession(sub);
+    // Issued 120s ago with a 3600s lifetime: exp is still in the future, but iat is too old
+    const dvlaJweToken = await createMockDvlaJwe(serviceId, sessionHash, {
+      issuedInFutureBySeconds: -120,
+      lifetimeSeconds: 3600,
     });
 
     http.gateway("dvla").get(jwksPath).reply(200, mockJwkSetResponse);
