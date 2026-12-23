@@ -14,7 +14,8 @@ export default mergeConfig(
         privateGatewayUrl: "https://execute-api.eu-west-2.amazonaws.com",
         udpNotificationSecret: "test-notification-secret", // pragma: allowlist secret
         sessionHashKey: "test-key",
-        dvlaJwtIssuer: "https://customer-account-external-ui-ext.dvla.gov.uk/govuk-app",
+        dvlaJwtIssuer:
+          "https://customer-account-external-ui-ext.dvla.gov.uk/govuk-app",
         environment: "development",
       },
     },
