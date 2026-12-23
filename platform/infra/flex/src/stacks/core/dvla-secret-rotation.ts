@@ -37,6 +37,7 @@ export function createDvlaSecretRotation(
     privateEgressSg,
     dvlaSecretArn,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
     permissionsBoundary,
   }: DvlaSecretRotationProps,
@@ -52,6 +53,7 @@ export function createDvlaSecretRotation(
       vpc,
       privateEgressSg,
       criticalAction,
+      criticalAlarmNameSuffix,
       warningAction,
       domain: "dvla",
     },
@@ -159,6 +161,7 @@ export function createDvlaSecretRotation(
     alarmNamePrefix: `${env}-dvla-secret-rotation`,
     fn: rotationFunction.function,
     criticalAction,
+    criticalAlarmNameSuffix,
     warningAction,
   });
 

@@ -14,6 +14,7 @@ import { Queue, QueueEncryption } from "aws-cdk-lib/aws-sqs";
 import type { Construct } from "constructs";
 
 import { createAboveZeroAlarm } from "./above-zero-alarm";
+import { withAlarmSuffix } from "./alarm-annotations";
 
 const { env } = getEnvConfig();
 
@@ -29,6 +30,7 @@ interface EventAlertProps {
   title: string;
   description: string;
   criticalTopic: Topic;
+  criticalAlarmNameSuffix?: string;
   warningAction: IAlarmAction;
 }
 
@@ -44,6 +46,7 @@ export function createEventAlert(
     title,
     description,
     criticalTopic,
+    criticalAlarmNameSuffix,
     warningAction,
   }: EventAlertProps,
 ) {
@@ -78,7 +81,7 @@ export function createEventAlert(
         source: "custom",
         content: {
           textType: "client-markdown",
-          title,
+          title: withAlarmSuffix(title, criticalAlarmNameSuffix),
           description,
         },
       }),
