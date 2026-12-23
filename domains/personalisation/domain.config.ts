@@ -75,7 +75,7 @@ export const { config, route, routeContext } = domain({
     udpSaveLocalAuthority: {
       type: "gateway",
       target: "udp",
-      route: "POST /v1/personalisation/preferences/local-council/*",
+      route: "POST /v1/personalisation/preferences/local-council",
       body: LocalAuthoritySchema,
     },
     udpGetLocalAuthority: {
@@ -165,20 +165,18 @@ export const { config, route, routeContext } = domain({
           },
         },
       },
-      // Not deployed to development, staging or production: UDP has no
-      // local-council gateway route yet. To be refactored and completed in
-      // FLEX-268 (GET), FLEX-269 (POST) and FLEX-270 (DELETE).
-      "/preferences/local-council/:id": {
+      "/preferences/local-council": {
         POST: {
-          private: {
+          public: {
             name: "upsert-local-authority",
-            environments: [],
             function: { timeoutSeconds: 30 },
             resources: ["privateGatewayUrl"],
             integrations: ["udpSaveLocalAuthority"],
             body: LocalAuthoritySchema,
           },
         },
+      },
+      "/preferences/local-council/:id": {
         GET: {
           private: {
             name: "get-local-authority",

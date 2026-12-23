@@ -7,7 +7,8 @@ type WriteRoute =
   | "PATCH /v1/activity/searches"
   | "DELETE /v1/activity/searches"
   | "DELETE /v1/activity/searches/:term"
-  | "POST /v1/activity/pages";
+  | "POST /v1/activity/pages"
+  | "POST /v1/preferences/local-council";
 
 const getCtx = routeContext<WriteRoute>;
 
