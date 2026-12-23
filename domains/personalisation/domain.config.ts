@@ -168,7 +168,7 @@ export const { config, route, routeContext } = domain({
       "/preferences/local-council": {
         POST: {
           public: {
-            name: "upsert-local-authority-public",
+            name: "upsert-local-authority",
             function: { timeoutSeconds: 30 },
             resources: ["privateGatewayUrl"],
             integrations: ["udpSaveLocalAuthority"],
