@@ -39,5 +39,5 @@ export {
   GetUserPushIdResponseSchema,
   GetUserResponseSchema,
 } from "./user";
-export type { Jwk, JwkSet } from "./wellKnownJwks";
-export { JwkSchema, JwkSetSchema } from "./wellKnownJwks";
+export type { JwkSet } from "./wellKnownJwks";
+export { JwkSetSchema } from "./wellKnownJwks";
